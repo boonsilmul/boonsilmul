@@ -1,14 +1,17 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { DEMO_MATCHES, DEMO_REPORTS } from './demoData';
-import type { MatchWithCandidate, NewReportInput, Report } from './reportTypes';
+import { DEMO_CONTACT_REQUESTS, DEMO_MATCHES, DEMO_REPORTS } from './demoData';
+import type { ContactRequest, ContactRequestStatus, MatchWithCandidate, NewContactRequestInput, NewReportInput, Report } from './reportTypes';
 
 interface MockReportContextValue {
   reports: Report[];
   myReportIds: string[];
   matches: MatchWithCandidate[];
+  contactRequests: ContactRequest[];
   addReport: (input: NewReportInput) => Report;
   markReturned: (reportId: string) => void;
   matchesFor: (reportId: string) => MatchWithCandidate[];
+  createContactRequest: (input: NewContactRequestInput) => ContactRequest;
+  respondToContactRequest: (requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => void;
 }
 
 const MockReportContext = createContext<MockReportContextValue | null>(null);
@@ -16,6 +19,7 @@ const MockReportContext = createContext<MockReportContextValue | null>(null);
 export function MockReportProvider({ children }: React.PropsWithChildren) {
   const [reports, setReports] = useState<Report[]>(DEMO_REPORTS);
   const [myReportIds, setMyReportIds] = useState<string[]>([]);
+  const [contactRequests, setContactRequests] = useState<ContactRequest[]>(DEMO_CONTACT_REQUESTS);
 
   const addReport = useCallback((input: NewReportInput) => {
     const newReport: Report = {
@@ -37,6 +41,28 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     );
   }, []);
 
+  const createContactRequest = useCallback((input: NewContactRequestInput) => {
+    const newRequest: ContactRequest = {
+      ...input,
+      id: `request-${Date.now()}`,
+      direction: 'sent',
+      counterpartLabel: '습득 신고자',
+      status: 'pending',
+      handoffLocation: null,
+      createdAt: new Date().toISOString(),
+    };
+    setContactRequests((current) => [newRequest, ...current]);
+    return newRequest;
+  }, []);
+
+  const respondToContactRequest = useCallback((requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => {
+    setContactRequests((current) => current.map((request) => (
+      request.id === requestId
+        ? { ...request, status: decision, handoffLocation: decision === 'accepted' ? handoffLocation?.trim() || null : null }
+        : request
+    )));
+  }, []);
+
   const matches = useMemo(
     () =>
       DEMO_MATCHES.flatMap((match) => {
@@ -51,8 +77,8 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
   const matchesFor = useCallback((reportId: string) => matches.filter((match) => match.reportId === reportId), [matches]);
 
   const value = useMemo(
-    () => ({ reports, myReportIds, matches, addReport, markReturned, matchesFor }),
-    [reports, myReportIds, matches, addReport, markReturned, matchesFor],
+    () => ({ reports, myReportIds, matches, contactRequests, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest }),
+    [reports, myReportIds, matches, contactRequests, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest],
   );
 
   return <MockReportContext.Provider value={value}>{children}</MockReportContext.Provider>;

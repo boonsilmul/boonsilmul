@@ -7,7 +7,7 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors } from '../../../components/theme';
 
 export default function MatchesScreen() {
-  const { reports, matches } = useMockReports();
+  const { reports, matches, contactRequests } = useMockReports();
   // The demo service supplies these scores and reasons. The screen only presents them.
   const shownMatches = matches.filter((match) => reports.find((report) => report.id === match.reportId)?.type === 'lost');
 
@@ -38,12 +38,15 @@ export default function MatchesScreen() {
             const source = reports.find((report) => report.id === match.reportId);
             const candidate = reports.find((report) => report.id === match.candidateReportId);
             if (!source || !candidate) return null;
+            const outgoingRequest = contactRequests.find((request) =>
+              request.direction === 'sent'
+              && request.sourceReportId === source.id
+              && request.candidateReportId === candidate.id
+              && request.status !== 'rejected',
+            );
             return (
               <EntranceView key={`${match.reportId}-${match.candidateReportId}`} delay={Math.min(index * 70, 210)} motionKey={shownMatches.length}>
-              <Pressable
-                onPress={() => router.push({ pathname: '/report/[id]', params: { id: source.id } })}
-                style={({ pressed }) => [styles.matchCard, pressed && styles.pressed]}
-              >
+              <View style={styles.matchCard}>
                 <View style={styles.matchCardTop}>
                   <View style={styles.sourceLabel}><View style={styles.sourceDot} /><Text style={styles.sourceLabelText}>내 분실 신고와 비슷해요</Text></View>
                   <ScoreBadge score={match.score} />
@@ -74,11 +77,25 @@ export default function MatchesScreen() {
                   </View>
                 </View>
                 <View style={styles.cardBottom}>
-                  <Text style={styles.detailLink}>신고 내용 확인하기</Text>
-                  <Text style={styles.chevron}>›</Text>
+                  <Pressable onPress={() => router.push({ pathname: '/report/[id]', params: { id: source.id } })} style={({ pressed }) => [styles.detailButton, pressed && styles.pressed]}>
+                    <Text style={styles.detailLink}>상세 보기</Text>
+                  </Pressable>
+                  {outgoingRequest ? (
+                    <Pressable onPress={() => router.push('/contact-requests')} style={({ pressed }) => [styles.requestStatusButton, pressed && styles.pressed]}>
+                      <Text style={styles.requestStatusText}>{outgoingRequest.status === 'accepted' ? '요청 수락됨' : '답변 기다리는 중'}  ›</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/contact-request', params: { sourceReportId: source.id, candidateReportId: candidate.id } })}
+                      style={({ pressed }) => [styles.contactButton, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.contactButtonText}>연락 요청</Text>
+                      <Text style={styles.contactButtonArrow}>↗</Text>
+                    </Pressable>
+                  )}
                 </View>
                 {index === 0 ? <View style={styles.recommended}><Text style={styles.recommendedText}>먼저 확인해보세요</Text></View> : null}
-              </Pressable>
+              </View>
               </EntranceView>
             );
           })}
@@ -135,8 +152,14 @@ const styles = StyleSheet.create({
   reasonChip: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 8, borderWidth: 1, flexDirection: 'row', gap: 4, paddingHorizontal: 7, paddingVertical: 5 },
   reasonCheck: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   reasonText: { color: colors.ink, fontSize: 11, fontWeight: '600' },
-  cardBottom: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: 11 },
-  detailLink: { color: colors.forest, fontSize: 11, fontWeight: '700' },
+  cardBottom: { alignItems: 'center', borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', marginTop: 13, paddingTop: 11 },
+  detailButton: { paddingVertical: 9, paddingRight: 9 },
+  detailLink: { color: colors.muted, fontSize: 11, fontWeight: '700' },
+  contactButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 12, flexDirection: 'row', gap: 9, paddingHorizontal: 13, paddingVertical: 9 },
+  contactButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  contactButtonArrow: { color: colors.lime, fontSize: 13, fontWeight: '700' },
+  requestStatusButton: { backgroundColor: colors.limeSoft, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 },
+  requestStatusText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   chevron: { color: '#AAB3AA', fontSize: 20 },
   recommended: { backgroundColor: colors.lime, borderBottomLeftRadius: 8, left: 0, paddingHorizontal: 9, paddingVertical: 5, position: 'absolute', top: 0 },
   recommendedText: { color: colors.forestDark, fontSize: 11, fontWeight: '700' },
@@ -147,5 +170,5 @@ const styles = StyleSheet.create({
   disclaimer: { alignItems: 'flex-start', backgroundColor: colors.goldSoft, borderRadius: 14, flexDirection: 'row', gap: 8, marginTop: 16, padding: 12 },
   disclaimerIcon: { color: colors.gold, fontSize: 13, fontWeight: '700' },
   disclaimerText: { color: colors.muted, flex: 1, fontSize: 11, lineHeight: 16 },
-  pressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
+  pressed: { opacity: 0.82, transform: [{ scale: 0.98 }] },
 });

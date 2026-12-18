@@ -12,6 +12,8 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="reports" options={{ animation: 'slide_from_right' }} />
+          <Stack.Screen name="contact-request" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="contact-requests" options={{ animation: 'slide_from_right' }} />
           <Stack.Screen name="new-report" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="report/[id]" options={{ animation: 'slide_from_right' }} />
         </Stack>

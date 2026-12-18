@@ -1,4 +1,4 @@
-import type { DemoMatch, Report } from './reportTypes';
+import type { ContactRequest, DemoMatch, Report } from './reportTypes';
 
 export const DEMO_REPORTS: Report[] = [
   {
@@ -93,5 +93,20 @@ export const DEMO_MATCHES: DemoMatch[] = [
     candidateReportId: 'lost-airpods',
     score: 72,
     reasons: ['종류 일치', '색상 일치', '날짜 일치'],
+  },
+];
+
+export const DEMO_CONTACT_REQUESTS: ContactRequest[] = [
+  {
+    id: 'request-demo-airpods',
+    sourceReportId: 'lost-airpods',
+    candidateReportId: 'found-airpods',
+    direction: 'received',
+    counterpartLabel: '분실 신고자',
+    message: '케이스에 작은 스티커가 있어요. 제 물건인지 확인 부탁드려요.',
+    status: 'pending',
+    handoffLocation: null,
+    createdAt: '2026-12-19T09:40:00.000Z',
+    demo: true,
   },
 ];

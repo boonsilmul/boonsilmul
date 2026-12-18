@@ -8,10 +8,11 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors, radius } from '../../../components/theme';
 
 export default function MyReportsScreen() {
-  const { reports, myReportIds, matches } = useMockReports();
+  const { reports, myReportIds, matches, contactRequests } = useMockReports();
   const mine = myReportIds.map((id) => reports.find((report) => report.id === id)).filter((report) => report !== undefined);
   const openCount = mine.filter((report) => report.status === 'open').length;
   const returnedCount = mine.length - openCount;
+  const pendingRequests = contactRequests.filter((request) => request.direction === 'received' && request.status === 'pending').length;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -21,7 +22,14 @@ export default function MyReportsScreen() {
             <Text style={styles.eyebrow}>MY ACTIVITY</Text>
             <Text style={styles.title}>내 신고</Text>
           </View>
-          <Pressable style={styles.addButton} onPress={() => router.push('/new-report')}><Text style={styles.addGlyph}>＋</Text></Pressable>
+          <View style={styles.headerActions}>
+            <Pressable style={styles.requestsButton} onPress={() => router.push('/contact-requests')}>
+              <Text style={styles.requestsGlyph}>▤</Text>
+              <Text style={styles.requestsButtonText}>요청함</Text>
+              {pendingRequests > 0 ? <View style={styles.requestBadge}><Text style={styles.requestBadgeText}>{pendingRequests}</Text></View> : null}
+            </Pressable>
+            <Pressable style={styles.addButton} onPress={() => router.push('/new-report')}><Text style={styles.addGlyph}>＋</Text></Pressable>
+          </View>
         </View>
 
         <View style={styles.summaryCard}>
@@ -79,6 +87,12 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 20, paddingTop: 12 },
   eyebrow: { color: colors.forest, fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.7, marginTop: 5 },
+  headerActions: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  requestsButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 5, height: 42, paddingHorizontal: 10 },
+  requestsGlyph: { color: colors.forest, fontSize: 13, fontWeight: '700' },
+  requestsButtonText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
+  requestBadge: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: radius.pill, height: 17, justifyContent: 'center', minWidth: 17, paddingHorizontal: 4 },
+  requestBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
   addButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 15, height: 43, justifyContent: 'center', width: 43 },
   addGlyph: { color: colors.lime, fontSize: 25, lineHeight: 28 },
   summaryCard: { backgroundColor: colors.paper, borderRadius: 19, padding: 18 },
