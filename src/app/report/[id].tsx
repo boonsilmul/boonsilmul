@@ -1,0 +1,202 @@
+import { useLocalSearchParams, router } from 'expo-router';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../../../components/AppText';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useMockReports } from '../../../components/MockReportProvider';
+import { ItemVisual, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
+import { colors, radius } from '../../../components/theme';
+
+export default function ReportDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { reports, matchesFor, markReturned } = useMockReports();
+  const report = reports.find((item) => item.id === id);
+
+  if (!report) {
+    return (
+      <SafeAreaView style={styles.missingScreen} edges={['top']}>
+        <Pressable onPress={() => router.back()} style={styles.backButton}><Text style={styles.backGlyph}>‹</Text></Pressable>
+        <Text style={styles.missingTitle}>신고를 찾을 수 없어요</Text>
+        <Text style={styles.missingBody}>목록으로 돌아가 다시 확인해 주세요.</Text>
+      </SafeAreaView>
+    );
+  }
+
+  const candidates = matchesFor(report.id);
+  const confirmReturned = () => {
+    Alert.alert('반환 완료로 바꿀까요?', '완료 처리하면 열린 후보 목록에서 제외돼요.', [
+      { text: '취소', style: 'cancel' },
+      { text: '완료 처리', onPress: () => markReturned(report.id) },
+    ]);
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <View style={styles.header}>
+        <Pressable onPress={() => router.back()} style={styles.backButton} accessibilityLabel="뒤로">
+          <Text style={styles.backGlyph}>‹</Text>
+        </Pressable>
+        <Text style={styles.headerTitle}>신고 상세</Text>
+        <Pressable onPress={() => router.push('/(tabs)/matches')} style={styles.headerAction} accessibilityLabel="매칭 후보 보기"><Text style={styles.headerActionText}>후보</Text></Pressable>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ItemVisual report={report} size="large" />
+        <View style={styles.badgeRow}>
+          <ReportTypeBadge type={report.type} />
+          <View style={[styles.statusBadge, report.status === 'returned' && styles.statusBadgeDone]}>
+            <View style={[styles.statusDot, report.status === 'returned' && styles.statusDotDone]} />
+            <Text style={[styles.statusText, report.status === 'returned' && styles.statusTextDone]}>{report.status === 'returned' ? '반환 완료' : '진행 중'}</Text>
+          </View>
+          <Text style={styles.dateText}>{formatDate(report.date)} 신고</Text>
+        </View>
+        <Text style={styles.itemName}>{report.itemName}</Text>
+        <Text style={styles.itemSubtitle}>{report.itemType} · {report.color}</Text>
+
+        <View style={styles.infoGrid}>
+          <InfoTile icon="◈" label="종류 · 색상" value={`${report.itemType} · ${report.color}`} />
+          <InfoTile icon="◷" label="날짜" value={formatDate(report.date)} />
+        </View>
+
+        <View style={styles.locationCard}>
+          <View style={styles.locationGlyphBox}><Text style={styles.locationGlyph}>⌖</Text></View>
+          <View style={styles.locationCopy}><Text style={styles.locationCaption}>신고 장소</Text><Text style={styles.locationName}>{report.location}</Text></View>
+          <Text style={styles.locationCampus}>중부대학교</Text>
+        </View>
+
+        {report.description ? (
+          <View style={styles.descriptionCard}>
+            <Text style={styles.blockTitle}>추가 설명</Text>
+            <Text style={styles.descriptionText}>{report.description}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.matchesHeading}>
+          <View><Text style={styles.blockTitle}>매칭 후보</Text><Text style={styles.blockSub}>입력 정보와 비슷한 신고예요</Text></View>
+          {candidates.length > 0 ? <Text style={styles.candidateCount}>{candidates.length}건</Text> : null}
+        </View>
+
+        {report.status === 'returned' ? (
+          <View style={styles.doneNote}><Text style={styles.doneCheck}>✓</Text><Text style={styles.doneText}>반환 완료된 신고예요. 열린 매칭 후보에서 제외됐어요.</Text></View>
+        ) : candidates.length > 0 ? (
+          <View style={styles.candidateList}>
+            {candidates.map((match) => (
+              <Pressable key={match.candidateReportId} onPress={() => router.push({ pathname: '/report/[id]', params: { id: match.candidate.id } })} style={styles.candidateCard}>
+                <View style={styles.candidateMain}>
+                  <View style={styles.candidateIcon}><Text style={styles.candidateEmoji}>✦</Text></View>
+                  <View style={styles.candidateCopy}>
+                    <Text style={styles.candidateName} numberOfLines={1}>{match.candidate.itemName}</Text>
+                    <Text style={styles.candidateMeta} numberOfLines={1}>{match.candidate.color} · {match.candidate.location} · {formatDate(match.candidate.date)}</Text>
+                  </View>
+                  <ScoreBadge score={match.score} />
+                </View>
+                <View style={styles.reasonRow}>
+                  {match.reasons.map((reason) => <Text key={reason} style={styles.reasonTag}>✓ {reason.replace(' 일치', '')}</Text>)}
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.waitCard}>
+            <View style={styles.waitIcon}><Text style={styles.waitGlyph}>⌕</Text></View>
+            <View style={styles.waitCopy}><Text style={styles.waitTitle}>새로운 후보를 기다리는 중</Text><Text style={styles.waitBody}>비슷한 신고가 들어오면 여기에 표시돼요.</Text></View>
+          </View>
+        )}
+
+        <View style={styles.disclaimer}>
+          <Text style={styles.disclaimerIcon}>ⓘ</Text>
+          <Text style={styles.disclaimerText}>매칭 점수는 입력 조건의 일치도예요. 실제 동일 물건인지 사진과 숨은 특징을 확인해 주세요.</Text>
+        </View>
+        <View style={{ height: 16 }} />
+      </ScrollView>
+
+      {report.status === 'open' ? (
+        <View style={styles.bottomBar}>
+          <Pressable onPress={confirmReturned} style={({ pressed }) => [styles.completeButton, pressed && styles.pressed]}>
+            <Text style={styles.completeIcon}>✓</Text><Text style={styles.completeText}>반환 완료 처리</Text>
+          </Pressable>
+          <Text style={styles.bottomHint}>물건을 돌려받거나 전달한 뒤 완료해 주세요.</Text>
+        </View>
+      ) : null}
+    </SafeAreaView>
+  );
+}
+
+function InfoTile({ icon, label, value }: { icon: string; label: string; value: string }) {
+  return (
+    <View style={styles.infoTile}>
+      <View style={styles.infoIcon}><Text style={styles.infoGlyph}>{icon}</Text></View>
+      <View><Text style={styles.infoLabel}>{label}</Text><Text style={styles.infoValue}>{value}</Text></View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { backgroundColor: colors.background, flex: 1 },
+  content: { paddingBottom: 16, paddingHorizontal: 20 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 10 },
+  backButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 14, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 },
+  backGlyph: { color: colors.ink, fontSize: 29, lineHeight: 31, marginTop: -2 },
+  headerTitle: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  headerAction: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 13, height: 40, justifyContent: 'center', minWidth: 44, paddingHorizontal: 9 },
+  headerActionText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
+  badgeRow: { alignItems: 'center', flexDirection: 'row', gap: 7, marginTop: 17 },
+  statusBadge: { alignItems: 'center', backgroundColor: colors.paper, borderRadius: radius.pill, flexDirection: 'row', gap: 5, paddingHorizontal: 9, paddingVertical: 5 },
+  statusBadgeDone: { backgroundColor: colors.limeSoft },
+  statusDot: { backgroundColor: colors.gold, borderRadius: 4, height: 5, width: 5 },
+  statusDotDone: { backgroundColor: colors.forest },
+  statusText: { color: colors.muted, fontSize: 11, fontWeight: '600' },
+  statusTextDone: { color: colors.forest },
+  dateText: { color: colors.faint, fontSize: 11, marginLeft: 'auto' },
+  itemName: { color: colors.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.6, marginTop: 10 },
+  itemSubtitle: { color: colors.muted, fontSize: 14, marginTop: 5 },
+  infoGrid: { flexDirection: 'row', gap: 10, marginTop: 19 },
+  infoTile: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 16, borderWidth: 1, flex: 1, gap: 10, minHeight: 76, paddingHorizontal: 11, paddingVertical: 13 },
+  infoIcon: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 11, height: 32, justifyContent: 'center', width: 32 },
+  infoGlyph: { color: colors.forest, fontSize: 18, fontWeight: '700' },
+  infoLabel: { color: colors.muted, fontSize: 11 },
+  infoValue: { color: colors.ink, fontSize: 13, fontWeight: '600', marginTop: 3 },
+  locationCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 17, borderWidth: 1, flexDirection: 'row', marginTop: 10, padding: 15 },
+  locationGlyphBox: { alignItems: 'center', backgroundColor: colors.blueSoft, borderRadius: 12, height: 37, justifyContent: 'center', width: 37 },
+  locationGlyph: { color: colors.blue, fontSize: 23, fontWeight: '700' },
+  locationCopy: { flex: 1, marginLeft: 10 },
+  locationCaption: { color: colors.muted, fontSize: 11 },
+  locationName: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 4 },
+  locationCampus: { backgroundColor: colors.paper, borderRadius: 9, color: colors.muted, fontSize: 11, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 6 },
+  descriptionCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 17, borderWidth: 1, marginTop: 10, padding: 14 },
+  blockTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  descriptionText: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 8 },
+  matchesHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 24 },
+  blockSub: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  candidateCount: { color: colors.forest, fontSize: 11, fontWeight: '700' },
+  candidateList: { gap: 9 },
+  candidateCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 17, borderWidth: 1, padding: 12 },
+  candidateMain: { alignItems: 'center', flexDirection: 'row', gap: 9 },
+  candidateIcon: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 13, height: 40, justifyContent: 'center', width: 40 },
+  candidateEmoji: { color: colors.forest, fontSize: 19 },
+  candidateCopy: { flex: 1, minWidth: 0 },
+  candidateName: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  candidateMeta: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  reasonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 10 },
+  reasonTag: { backgroundColor: colors.limeSoft, borderRadius: 8, color: colors.forest, fontSize: 11, fontWeight: '700', overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 5 },
+  waitCard: { alignItems: 'center', backgroundColor: colors.paper, borderColor: colors.paperLine, borderRadius: 17, borderWidth: 1, flexDirection: 'row', padding: 15 },
+  waitIcon: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 13, height: 42, justifyContent: 'center', width: 42 },
+  waitGlyph: { color: colors.muted, fontSize: 24 },
+  waitCopy: { marginLeft: 11 },
+  waitTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  waitBody: { color: colors.muted, fontSize: 11, marginTop: 4 },
+  doneNote: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 15, flexDirection: 'row', gap: 8, padding: 13 },
+  doneCheck: { color: colors.forest, fontSize: 16, fontWeight: '700' },
+  doneText: { color: colors.forest, flex: 1, fontSize: 11, fontWeight: '700', lineHeight: 15 },
+  disclaimer: { alignItems: 'flex-start', backgroundColor: colors.goldSoft, borderRadius: 13, flexDirection: 'row', gap: 8, marginTop: 14, padding: 11 },
+  disclaimerIcon: { color: colors.gold, fontSize: 12, fontWeight: '700' },
+  disclaimerText: { color: colors.muted, flex: 1, fontSize: 11, lineHeight: 16 },
+  bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
+  completeButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 50, justifyContent: 'center' },
+  completeIcon: { color: colors.lime, fontSize: 16, fontWeight: '700', marginRight: 8 },
+  completeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  bottomHint: { color: colors.muted, fontSize: 11, marginTop: 7, textAlign: 'center' },
+  pressed: { opacity: 0.86 },
+  missingScreen: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: 20 },
+  missingTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 20 },
+  missingBody: { color: colors.muted, fontSize: 12, marginTop: 7 },
+});
