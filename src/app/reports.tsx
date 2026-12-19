@@ -38,10 +38,10 @@ const categories: { key: Category; label: string; icon: string; itemTypes: strin
   { key: 'other', label: '기타', icon: '✳', itemTypes: ['기타'] },
 ];
 
-const dateRanges: { key: DateRange; label: string; caption: string }[] = [
-  { key: 'all', label: '전체', caption: '전체 기간' },
-  { key: 'today', label: '오늘', caption: '오늘 등록' },
-  { key: 'week', label: '7일', caption: '최근 7일' },
+const dateRanges: { key: DateRange; label: string }[] = [
+  { key: 'all', label: '전체' },
+  { key: 'today', label: '오늘' },
+  { key: 'week', label: '7일' },
 ];
 
 const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7층', '층 모름'];
@@ -140,22 +140,12 @@ export default function ReportsScreen() {
             <Text style={styles.backGlyph}>‹</Text>
           </Pressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>중부대학교 고양캠퍼스</Text>
-            <Text style={styles.title}>분실물 둘러보기</Text>
+            <Text style={styles.title}>신고 목록</Text>
           </View>
           <View style={styles.headerCount}>
             <Text style={styles.headerCountValue}>{reports.length}</Text>
             <Text style={styles.headerCountLabel}>신고</Text>
           </View>
-        </View>
-
-        <View style={styles.introCard}>
-          <View style={styles.introMark}><Text style={styles.introGlyph}>✦</Text></View>
-          <View style={styles.introCopy}>
-            <Text style={styles.introTitle}>캠퍼스에서 찾고 있어요</Text>
-            <Text style={styles.introBody}>인농관과 세종관의 분실·습득 신고를 모았어요.</Text>
-          </View>
-          <Text style={styles.introArrow}>⌕</Text>
         </View>
 
         <View style={styles.searchRow}>
@@ -310,7 +300,6 @@ function ReportFilterSheet({
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
               <View>
-                <Text style={styles.sheetEyebrow}>CAMPUS FILTER</Text>
                 <Text style={styles.sheetTitle}>필터</Text>
               </View>
               <Pressable onPress={onClose} style={({ pressed }) => [styles.sheetClose, pressed && styles.pressed]} accessibilityLabel="닫기">
@@ -322,7 +311,6 @@ function ReportFilterSheet({
               <View style={styles.sheetSection}>
                 <View style={styles.sheetSectionHeading}>
                   <Text style={styles.sheetSectionTitle}>신고 종류</Text>
-                  <Text style={styles.sheetSectionHint}>찾는 흐름에 맞춰 골라보세요</Text>
                 </View>
                 <View style={styles.sheetTypeRow}>
                   {([
@@ -349,7 +337,6 @@ function ReportFilterSheet({
               <View style={styles.sheetSection}>
                 <View style={styles.sheetSectionHeading}>
                   <Text style={styles.sheetSectionTitle}>언제 등록됐나요?</Text>
-                  <Text style={styles.sheetSectionHint}>날짜 범위를 선택해요</Text>
                 </View>
                 <View style={styles.dateOptionRow}>
                   {dateRanges.map((option) => {
@@ -363,7 +350,6 @@ function ReportFilterSheet({
                         accessibilityState={{ selected }}
                       >
                         <Text style={[styles.dateOptionLabel, selected && styles.dateOptionLabelSelected]}>{option.label}</Text>
-                        <Text style={[styles.dateOptionCaption, selected && styles.dateOptionCaptionSelected]}>{option.caption}</Text>
                       </Pressable>
                     );
                   })}
@@ -373,7 +359,6 @@ function ReportFilterSheet({
               <View style={styles.sheetSection}>
                 <View style={styles.sheetSectionHeading}>
                   <Text style={styles.sheetSectionTitle}>어디에서 찾을까요?</Text>
-                  <Text style={styles.sheetSectionHint}>고양캠퍼스 건물과 장소</Text>
                 </View>
                 <View style={styles.buildingRow}>
                   {(['all', '인농관', '세종관'] as const).map((building) => {
@@ -409,13 +394,7 @@ function ReportFilterSheet({
                       })}
                     </View>
                   </>
-                ) : (
-                  <View style={styles.locationHintCard}>
-                    <View style={styles.locationHintIcon}><Text style={styles.locationHintGlyph}>⌖</Text></View>
-                    <Text style={styles.locationHintText}>건물을 선택하면 층별 신고도 골라볼 수 있어요.</Text>
-                    <Text style={styles.locationHintArrow}>›</Text>
-                  </View>
-                )}
+                ) : null}
 
                 <Text style={styles.subsectionLabel}>시설·장소</Text>
                 <View style={styles.choiceWrap}>
@@ -471,18 +450,10 @@ const styles = StyleSheet.create({
   backButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 14, borderWidth: 1, height: 42, justifyContent: 'center', width: 42 },
   backGlyph: { color: colors.ink, fontSize: 29, lineHeight: 32, marginTop: -2 },
   headerCopy: { flex: 1, marginLeft: 12 },
-  eyebrow: { color: colors.forest, fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
-  title: { color: colors.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.6, marginTop: 3 },
+  title: { color: colors.ink, fontSize: 24, fontWeight: '800', letterSpacing: -0.6 },
   headerCount: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 13, flexDirection: 'row', gap: 4, paddingHorizontal: 11, paddingVertical: 8 },
   headerCountValue: { color: colors.forest, fontSize: 13, fontWeight: '800' },
   headerCountLabel: { color: colors.forest, fontSize: 10, fontWeight: '600' },
-  introCard: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 19, flexDirection: 'row', marginBottom: 14, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12 },
-  introMark: { alignItems: 'center', backgroundColor: '#FFFFFF20', borderRadius: 13, height: 40, justifyContent: 'center', width: 40 },
-  introGlyph: { color: colors.lime, fontSize: 19, fontWeight: '700' },
-  introCopy: { flex: 1, marginLeft: 11 },
-  introTitle: { color: '#FFF9EF', fontSize: 13, fontWeight: '700' },
-  introBody: { color: '#D9E8D7', fontSize: 10, lineHeight: 15, marginTop: 4 },
-  introArrow: { color: '#FFFFFFB8', fontSize: 24, marginLeft: 7 },
   searchRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
   searchBox: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 15, borderWidth: 1, flex: 1, flexDirection: 'row', height: 49, paddingHorizontal: 13 },
   searchIcon: { color: colors.forest, fontSize: 21, marginRight: 8 },
@@ -536,8 +507,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.background, borderTopLeftRadius: 25, borderTopRightRadius: 25, maxHeight: '100%', overflow: 'hidden', paddingTop: 8 },
   sheetHandle: { alignSelf: 'center', backgroundColor: colors.line, borderRadius: radius.pill, height: 4, marginBottom: 13, width: 38 },
   sheetHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 14 },
-  sheetEyebrow: { color: colors.forest, fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  sheetTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 3 },
+  sheetTitle: { color: colors.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   sheetClose: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 13, borderWidth: 1, height: 36, justifyContent: 'center', width: 36 },
   sheetCloseText: { color: colors.ink, fontSize: 23, lineHeight: 25, marginTop: -2 },
   sheetScroll: { flexShrink: 1 },
@@ -545,7 +515,6 @@ const styles = StyleSheet.create({
   sheetSection: { borderTopColor: colors.line, borderTopWidth: 1, paddingBottom: 17, paddingTop: 17 },
   sheetSectionHeading: { marginBottom: 11 },
   sheetSectionTitle: { color: colors.ink, fontSize: 14, fontWeight: '800' },
-  sheetSectionHint: { color: colors.muted, fontSize: 10, marginTop: 4 },
   sheetTypeRow: { backgroundColor: colors.paper, borderRadius: 12, flexDirection: 'row', gap: 4, padding: 4 },
   sheetTypeChip: { alignItems: 'center', borderRadius: 9, flex: 1, height: 36, justifyContent: 'center' },
   sheetTypeChipSelected: { backgroundColor: colors.forest },
@@ -556,8 +525,6 @@ const styles = StyleSheet.create({
   dateOptionSelected: { backgroundColor: colors.forest, borderColor: colors.forest },
   dateOptionLabel: { color: colors.ink, fontSize: 12, fontWeight: '800' },
   dateOptionLabelSelected: { color: '#FFFFFF' },
-  dateOptionCaption: { color: colors.faint, fontSize: 9, marginTop: 3 },
-  dateOptionCaptionSelected: { color: '#D9E8D7' },
   buildingRow: { flexDirection: 'row', gap: 7 },
   buildingOption: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 11, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 40, paddingHorizontal: 8 },
   buildingOptionSelected: { backgroundColor: colors.limeSoft, borderColor: colors.forest },
@@ -569,11 +536,6 @@ const styles = StyleSheet.create({
   selectChipSelected: { backgroundColor: colors.forest, borderColor: colors.forest },
   selectChipText: { color: colors.muted, fontSize: 10, fontWeight: '600' },
   selectChipTextSelected: { color: '#FFFFFF', fontWeight: '700' },
-  locationHintCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 9, marginTop: 10, paddingHorizontal: 11, paddingVertical: 10 },
-  locationHintIcon: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 9, height: 31, justifyContent: 'center', width: 31 },
-  locationHintGlyph: { color: colors.forest, fontSize: 18, fontWeight: '700' },
-  locationHintText: { color: colors.muted, flex: 1, fontSize: 10, lineHeight: 15 },
-  locationHintArrow: { color: colors.faint, fontSize: 19 },
   sheetFooter: { alignItems: 'center', backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, flexDirection: 'row', gap: 9, paddingHorizontal: 20, paddingTop: 11, paddingBottom: 12 },
   clearButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 13, borderWidth: 1, height: 48, justifyContent: 'center', minWidth: 85 },
   clearButtonText: { color: colors.muted, fontSize: 12, fontWeight: '700' },

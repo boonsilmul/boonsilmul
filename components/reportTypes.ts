@@ -9,8 +9,9 @@ export interface Report {
   itemName: string;
   color: string;
   location: string;
-  date: string;
+  date: string | null;
   photoUri: string | null;
+  photoUris: string[];
   description: string;
   status: ReportStatus;
   createdAt: string;
@@ -18,7 +19,7 @@ export interface Report {
 
 export type NewReportInput = Pick<
   Report,
-  'type' | 'itemType' | 'itemName' | 'color' | 'location' | 'date' | 'photoUri' | 'description'
+  'type' | 'itemType' | 'itemName' | 'color' | 'location' | 'date' | 'photoUris' | 'description'
 >;
 
 // Matching scores and reasons are calculated from real report data.

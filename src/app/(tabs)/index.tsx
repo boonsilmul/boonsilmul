@@ -9,13 +9,12 @@ import { colors, radius } from '../../../components/theme';
 type StartActionProps = {
   icon: string;
   title: string;
-  description: string;
   onPress: () => void;
   tone: 'primary' | 'green' | 'plain';
   delay: number;
 };
 
-function StartAction({ icon, title, description, onPress, tone, delay }: StartActionProps) {
+function StartAction({ icon, title, onPress, tone, delay }: StartActionProps) {
   return (
     <EntranceView delay={delay}>
       <Pressable
@@ -28,7 +27,6 @@ function StartAction({ icon, title, description, onPress, tone, delay }: StartAc
         </View>
         <View style={styles.actionCopy}>
           <Text style={[styles.actionTitle, tone === 'primary' && styles.actionTitlePrimary]}>{title}</Text>
-          <Text style={[styles.actionDescription, tone === 'primary' && styles.actionDescriptionPrimary]}>{description}</Text>
         </View>
         <View style={[styles.arrowWrap, tone === 'primary' && styles.arrowWrapPrimary]}>
           <Text style={[styles.actionArrow, tone === 'primary' && styles.actionArrowPrimary]}>↗</Text>
@@ -44,8 +42,8 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
           <View style={styles.brandLine}>
-            <View style={styles.brandMark}><Text style={styles.brandMarkText}>F</Text></View>
-            <Text style={styles.brandName}>중부 FIND</Text>
+          <View style={styles.brandMark}><Text style={styles.brandMarkText}>다</Text></View>
+          <Text style={styles.brandName}>다시만나</Text>
           </View>
           <View style={styles.campusTag}>
             <View style={styles.campusDot} />
@@ -56,9 +54,7 @@ export default function HomeScreen() {
         <EntranceView delay={20}>
           <View style={styles.hero}>
             <View style={styles.heroCopy}>
-              <Text style={styles.heroEyebrow}>CAMPUS LOST & FOUND</Text>
-              <Text style={styles.heroTitle}>잃어버린 물건,{ '\n' }함께 찾아봐요.</Text>
-              <Text style={styles.heroDescription}>인농관 · 세종관 분실물 찾기</Text>
+              <Text style={styles.heroTitle}>잃어버린 물건,{ '\n' }다시 만나요.</Text>
             </View>
             <View style={styles.mascotHalo} />
             <Mascot variant="curious" animated width={99} height={109} style={styles.heroMascot} />
@@ -68,8 +64,7 @@ export default function HomeScreen() {
 
         <View style={styles.actionHeading}>
           <View>
-            <Text style={styles.sectionTitle}>무엇을 도와드릴까요?</Text>
-            <Text style={styles.sectionCaption}>필요한 메뉴를 골라 시작해 보세요</Text>
+            <Text style={styles.sectionTitle}>무엇을 할까요?</Text>
           </View>
         </View>
 
@@ -77,7 +72,6 @@ export default function HomeScreen() {
           <StartAction
             icon="−"
             title="분실물 신고하기"
-            description="잃어버린 물건의 단서를 남겨요"
             onPress={() => router.push({ pathname: '/new-report', params: { type: 'lost' } })}
             tone="primary"
             delay={80}
@@ -85,7 +79,6 @@ export default function HomeScreen() {
           <StartAction
             icon="＋"
             title="습득물 등록하기"
-            description="주운 물건의 주인을 함께 찾아요"
             onPress={() => router.push({ pathname: '/new-report', params: { type: 'found' } })}
             tone="green"
             delay={140}
@@ -93,7 +86,6 @@ export default function HomeScreen() {
           <StartAction
             icon="⌕"
             title="신고 목록 보기"
-            description="캠퍼스에 올라온 신고를 살펴봐요"
             onPress={() => router.push('/reports')}
             tone="plain"
             delay={200}
@@ -118,16 +110,13 @@ const styles = StyleSheet.create({
   campusText: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   hero: { backgroundColor: colors.forest, borderRadius: 24, minHeight: 188, overflow: 'hidden', paddingBottom: 20, paddingHorizontal: 20, paddingTop: 22, position: 'relative' },
   heroCopy: { maxWidth: '76%', position: 'relative', zIndex: 2 },
-  heroEyebrow: { color: '#D9E8D7', fontSize: 10, fontWeight: '700', letterSpacing: 1.25 },
   heroTitle: { color: '#FFF9EF', fontSize: 25, fontWeight: '800', letterSpacing: -0.8, lineHeight: 33, marginTop: 9 },
-  heroDescription: { color: '#E1E9DE', fontSize: 11, marginTop: 9 },
   mascotHalo: { backgroundColor: '#FFFFFF17', borderRadius: 80, height: 125, position: 'absolute', right: -2, top: 35, width: 125 },
   heroMascot: { bottom: 7, position: 'absolute', right: 7, zIndex: 1 },
   heroSpark: { alignItems: 'center', backgroundColor: colors.caramel, borderRadius: radius.pill, height: 23, justifyContent: 'center', position: 'absolute', right: 92, top: 25, transform: [{ rotate: '12deg' }], width: 23, zIndex: 2 },
   heroSparkText: { color: '#FFF9EF', fontSize: 13, fontWeight: '700' },
   actionHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, marginTop: 29 },
   sectionTitle: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -0.55 },
-  sectionCaption: { color: colors.muted, fontSize: 12, marginTop: 5 },
   actionList: { gap: 11 },
   actionCard: { alignItems: 'center', borderRadius: 19, flexDirection: 'row', minHeight: 82, paddingHorizontal: 14, paddingVertical: 13 },
   actionCard_primary: { backgroundColor: colors.forest },
@@ -144,8 +133,6 @@ const styles = StyleSheet.create({
   actionCopy: { flex: 1 },
   actionTitle: { color: colors.ink, fontSize: 15, fontWeight: '700', letterSpacing: -0.25 },
   actionTitlePrimary: { color: '#FFF9EF' },
-  actionDescription: { color: colors.muted, fontSize: 11, marginTop: 4 },
-  actionDescriptionPrimary: { color: '#E2EADF' },
   arrowWrap: { alignItems: 'center', backgroundColor: '#F4EFE6', borderRadius: radius.pill, height: 30, justifyContent: 'center', marginLeft: 8, width: 30 },
   arrowWrapPrimary: { backgroundColor: '#FFFFFF20' },
   actionArrow: { color: colors.muted, fontSize: 16, lineHeight: 18 },

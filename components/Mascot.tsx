@@ -43,7 +43,7 @@ export function Mascot({
       <Image
         source={source}
         resizeMode="contain"
-        accessibilityLabel={variant === 'happy' ? '기뻐하는 분실물 탐정 캐릭터' : '돋보기와 열쇠를 든 분실물 탐정 캐릭터'}
+        accessibilityLabel={variant === 'happy' ? '기뻐하는 다시만나 마스코트' : '다시만나 마스코트'}
         style={{ width: '100%', height: '100%' }}
       />
     </Animated.View>

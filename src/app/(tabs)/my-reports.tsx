@@ -4,12 +4,12 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mascot } from '../../../components/Mascot';
-import { ReportCard } from '../../../components/ui';
+import { ErrorState, InlineErrorNotice, LoadingState, ReportCard } from '../../../components/ui';
 import { useMockReports } from '../../../components/MockReportProvider';
 import { colors, radius } from '../../../components/theme';
 
 export default function MyReportsScreen() {
-  const { reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports, refreshContactRequests } = useMockReports();
+  const { reports, myReportIds, matches, contactRequests, loading, loadError, requestError, refreshReports, refreshContactRequests } = useMockReports();
   useFocusEffect(useCallback(() => {
     void refreshReports();
     void refreshContactRequests();
@@ -48,6 +48,9 @@ export default function MyReportsScreen() {
           </View>
         </View>
 
+        {loadError && mine.length > 0 ? <InlineErrorNotice message={loadError} onRetry={() => { void refreshReports(); }} /> : null}
+        {requestError ? <InlineErrorNotice message="연락 요청함을 불러오지 못했어요." onRetry={() => { void refreshContactRequests(); }} /> : null}
+
         <View style={styles.listHeader}>
           <Text style={styles.listTitle}>등록한 신고</Text>
           <Text style={styles.listCount}>{mine.length}건</Text>
@@ -67,6 +70,10 @@ export default function MyReportsScreen() {
               );
             })}
           </View>
+        ) : loading ? (
+          <LoadingState message="내 신고를 불러오는 중이에요" />
+        ) : loadError ? (
+          <ErrorState title="내 신고를 불러오지 못했어요" description={loadError} onRetry={() => { void refreshReports(); }} />
         ) : (
           <View style={styles.emptyCard}>
             <Mascot variant="happy" width={86} height={90} style={styles.emptyMascot} />
