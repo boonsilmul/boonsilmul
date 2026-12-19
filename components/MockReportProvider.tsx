@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { findMatchesForMyReports } from '../services/matching';
 import { completeReport, getMyReports, getReports, registerReport } from '../services/reports';
 import type { ContactRequest, ContactRequestStatus, MatchWithCandidate, NewContactRequestInput, NewReportInput, Report } from './reportTypes';
 
@@ -57,8 +58,8 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     setLoadError(null);
   }, []);
 
-  // Matching and private contact requests are connected in later B features.
-  const matches = useMemo<MatchWithCandidate[]>(() => [], []);
+  // Private contact requests are connected in the next B feature.
+  const matches = useMemo(() => findMatchesForMyReports(reports, myReportIds), [reports, myReportIds]);
   const matchesFor = useCallback((reportId: string) => matches.filter((match) => match.reportId === reportId), [matches]);
 
   const createContactRequest = useCallback((input: NewContactRequestInput) => {

@@ -21,7 +21,7 @@ export type NewReportInput = Pick<
   'type' | 'itemType' | 'itemName' | 'color' | 'location' | 'date' | 'photoUri' | 'description'
 >;
 
-// These are fixed demo responses for the UI. Scores and reasons come from the data layer in production.
+// Matching scores and reasons are calculated from real report data.
 export interface DemoMatch {
   reportId: string;
   candidateReportId: string;
