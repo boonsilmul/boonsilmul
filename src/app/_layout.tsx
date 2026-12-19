@@ -1,10 +1,18 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { MockReportProvider } from '../../components/MockReportProvider';
 import { colors } from '../../components/theme';
+import { ensureAnonymousUser } from '../../services/auth';
 
 export default function RootLayout() {
+  useEffect(() => {
+    ensureAnonymousUser().catch((error: unknown) => {
+      console.warn('익명 로그인에 실패했습니다.', error);
+    });
+  }, []);
+
   return (
     <SafeAreaProvider>
       <MockReportProvider>
