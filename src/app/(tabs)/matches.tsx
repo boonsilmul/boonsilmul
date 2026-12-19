@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,8 +8,8 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors } from '../../../components/theme';
 
 export default function MatchesScreen() {
-  const { reports, matches, contactRequests } = useMockReports();
-  // The demo service supplies these scores and reasons. The screen only presents them.
+  const { reports, matches, contactRequests, loading, loadError, refreshReports } = useMockReports();
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const shownMatches = matches.filter((match) => reports.find((report) => report.id === match.reportId)?.type === 'lost');
 
   return (
@@ -102,8 +103,8 @@ export default function MatchesScreen() {
           {shownMatches.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptySpark}>✦</Text>
-              <Text style={styles.emptyTitle}>매칭 기능 준비 중</Text>
-              <Text style={styles.emptyBody}>후보 비교 기능을 연결하고 있어요.</Text>
+              <Text style={styles.emptyTitle}>{loading ? '후보를 확인하는 중이에요' : loadError ? '후보를 불러오지 못했어요' : '아직 매칭 후보가 없어요'}</Text>
+              <Text style={styles.emptyBody}>{loadError ?? (loading ? '잠시만 기다려 주세요.' : '내 분실 신고와 비슷한 습득 신고가 등록되면 여기에 표시돼요.')}</Text>
             </View>
           ) : null}
         </View>

@@ -105,7 +105,7 @@ export default function ReportDetailScreen() {
         ) : (
           <View style={styles.waitCard}>
             <View style={styles.waitIcon}><Text style={styles.waitGlyph}>⌕</Text></View>
-            <View style={styles.waitCopy}><Text style={styles.waitTitle}>매칭 기능 준비 중</Text><Text style={styles.waitBody}>후보 비교 기능을 연결하고 있어요.</Text></View>
+            <View style={styles.waitCopy}><Text style={styles.waitTitle}>아직 매칭 후보가 없어요</Text><Text style={styles.waitBody}>비슷한 습득 신고가 등록되면 여기에 표시돼요.</Text></View>
           </View>
         )}
 
