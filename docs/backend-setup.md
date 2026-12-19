@@ -10,3 +10,11 @@ APK를 Expo Build에서 만들 때도 같은 두 변수를 빌드 환경에 등�
 앱에서 익명 로그인 실패가 의심되면 개발자 콘솔의 `익명 로그인에 실패했습니다.` 메시지와 Supabase Authentication의 Users 목록을 확인한다.
 
 이번 단계는 클라이언트와 로그인 함수를 준비한다. 신고·사진·연락 요청 테이블과 화면 연결은 다음 단계에서 진행한다.
+
+## B 작업 2단계: 신고 데이터베이스 설정
+
+1. Supabase Dashboard에서 현재 앱의 프로젝트를 선택하고 **SQL Editor → New query**를 연다.
+2. `supabase/migrations/0001_reports.sql` 전체를 붙여넣고 **Run**을 누른다. 이 SQL은 최초 한 번만 실행한다.
+3. **Table Editor**에서 `public.reports`, **Storage**에서 비공개 `report-photos` 버킷이 생성됐는지 확인한다.
+
+신고 조회는 로그인한 사용자에게 허용된다. 신고 수정과 반환 완료는 작성자만 할 수 있다. 사진은 로그인한 사용자만 보고, 각 사용자는 자신의 사용자 ID 폴더에만 업로드할 수 있다.
