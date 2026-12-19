@@ -17,6 +17,7 @@ function similarName(first: Report, second: Report): boolean {
 }
 
 function closeDate(first: Report, second: Report): boolean {
+  if (!first.date || !second.date) return false;
   const firstTime = Date.parse(`${first.date}T00:00:00Z`);
   const secondTime = Date.parse(`${second.date}T00:00:00Z`);
   return Number.isFinite(firstTime) && Number.isFinite(secondTime)

@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { useMockReports } from '../../components/MockReportProvider';
-import { formatDate, ItemVisual, ReportTypeBadge } from '../../components/ui';
+import { formatDate, InlineErrorNotice, ItemVisual, LoadingState, ReportTypeBadge } from '../../components/ui';
 import { colors, radius } from '../../components/theme';
 import type { ContactRequest, ContactRequestStatus } from '../../components/reportTypes';
 
@@ -123,19 +123,15 @@ export default function ContactRequestsScreen() {
                 {busyRequestId === request.id && busyDecision === 'accepted' ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.acceptText}>저장 중</Text></> : <Text style={styles.acceptText}>수락하고 장소 전달</Text>}
               </Pressable>
             </View>
-            <Text style={styles.privateHint}>요청자와 신고 작성자만 전달 장소를 확인할 수 있어요.</Text>
           </View>
         ) : request.status === 'accepted' ? (
           <View style={styles.handoffCard}>
             <Text style={styles.handoffTitle}>전달 장소 안내</Text>
             <Text style={styles.handoffLocation}>{request.handoffLocation ?? '장소를 확인해 주세요.'}</Text>
-            <Text style={styles.handoffHint}>공개 댓글 없이 두 사람이 전달 방법을 정해요.</Text>
           </View>
         ) : request.status === 'rejected' ? (
-          <View style={styles.rejectedNote}><Text style={styles.rejectedText}>이번 요청은 거절됐어요. 개인 연락처는 목록에 공개되지 않습니다.</Text></View>
-        ) : (
-          <View style={styles.pendingNote}><Text style={styles.pendingText}>요청을 보냈어요. 신고 작성자의 답변을 기다리는 중입니다.</Text></View>
-        )}
+          <View style={styles.rejectedNote}><Text style={styles.rejectedText}>요청이 거절됐어요.</Text></View>
+        ) : null}
 
         {request.demo ? <Text style={styles.demoTag}>화면 확인용 예시 요청</Text> : null}
       </View>
@@ -150,33 +146,38 @@ export default function ContactRequestsScreen() {
             <Text style={styles.backGlyph}>‹</Text>
           </Pressable>
           <View style={styles.headerCopy}>
-            <Text style={styles.eyebrow}>PRIVATE CONNECTION</Text>
             <Text style={styles.title}>연락 요청함</Text>
           </View>
           <Text style={styles.totalCount}>{contactRequests.length}건</Text>
         </View>
 
-        <Pressable onPress={requestError ? () => { void refreshContactRequests(); } : undefined} style={styles.demoNotice}>
-          <Text style={styles.noticeIcon}>i</Text>
-          <Text style={styles.noticeText}>{requestError ?? '요청 내용과 전달 장소는 두 당사자에게만 보여요.'}</Text>
-        </Pressable>
+        {requestError ? (
+          <InlineErrorNotice message={requestError} onRetry={() => { void refreshContactRequests(); }} />
+        ) : (
+          <View style={styles.demoNotice}>
+            <Text style={styles.noticeIcon}>i</Text>
+            <Text style={styles.noticeText}>요청 내용과 전달 장소는 두 당사자에게만 보여요.</Text>
+          </View>
+        )}
 
         <View style={styles.sectionHeader}>
-          <View><Text style={styles.sectionTitle}>받은 요청</Text><Text style={styles.sectionCaption}>습득 신고에 도착한 연락 요청</Text></View>
+          <Text style={styles.sectionTitle}>받은 요청</Text>
           <Text style={styles.sectionCount}>{received.length}건</Text>
         </View>
         <View style={styles.requestList}>
           {received.map(renderRequest)}
-          {received.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '받은 요청이 없어요'} body={requestError ?? '습득 신고에 도착한 연락 요청이 여기에 표시돼요.'} /> : null}
+          {received.length === 0 && requestLoading ? <LoadingState message="받은 요청을 불러오는 중이에요" /> : null}
+          {received.length === 0 && !requestLoading && !requestError ? <EmptyNotice title="받은 요청이 없어요" body="습득 신고에 도착한 연락 요청이 여기에 표시돼요." /> : null}
         </View>
 
         <View style={styles.sectionHeader}>
-          <View><Text style={styles.sectionTitle}>보낸 요청</Text><Text style={styles.sectionCaption}>신고 작성자의 답변을 기다리고 있어요</Text></View>
+          <Text style={styles.sectionTitle}>보낸 요청</Text>
           <Text style={styles.sectionCount}>{sent.length}건</Text>
         </View>
         <View style={styles.requestList}>
           {sent.map(renderRequest)}
-          {sent.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '보낸 요청이 없어요'} body={requestError ?? '매칭 후보에서 연락 요청을 보내면 여기에 표시돼요.'} /> : null}
+          {sent.length === 0 && requestLoading ? <LoadingState message="보낸 요청을 불러오는 중이에요" /> : null}
+          {sent.length === 0 && !requestLoading && !requestError ? <EmptyNotice title="보낸 요청이 없어요" body="매칭 후보에서 연락 요청을 보내면 여기에 표시돼요." /> : null}
         </View>
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -200,15 +201,13 @@ const styles = StyleSheet.create({
   backButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 13, borderWidth: 1, height: 41, justifyContent: 'center', width: 41 },
   backGlyph: { color: colors.ink, fontSize: 29, lineHeight: 32, marginTop: -2 },
   headerCopy: { flex: 1, marginLeft: 12 },
-  eyebrow: { color: colors.forest, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  title: { color: colors.ink, fontSize: 23, fontWeight: '800', letterSpacing: -0.5, marginTop: 3 },
+  title: { color: colors.ink, fontSize: 23, fontWeight: '800', letterSpacing: -0.5 },
   totalCount: { color: colors.forest, fontSize: 12, fontWeight: '700' },
   demoNotice: { alignItems: 'flex-start', backgroundColor: colors.paper, borderRadius: 13, flexDirection: 'row', gap: 9, padding: 12 },
   noticeIcon: { alignItems: 'center', borderColor: colors.gold, borderRadius: 8, borderWidth: 1, color: colors.gold, fontSize: 10, fontWeight: '700', height: 16, lineHeight: 15, textAlign: 'center', width: 16 },
   noticeText: { color: colors.muted, flex: 1, fontSize: 10, lineHeight: 15 },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 26 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.35 },
-  sectionCaption: { color: colors.muted, fontSize: 11, marginTop: 4 },
   sectionCount: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   requestList: { gap: 10 },
   requestCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 19, borderWidth: 1, padding: 14 },
@@ -251,15 +250,11 @@ const styles = StyleSheet.create({
   acceptButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 12, flex: 1, justifyContent: 'center', minHeight: 43, paddingHorizontal: 12 },
   responseBusy: { opacity: 0.65 },
   acceptText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  privateHint: { color: colors.faint, fontSize: 10, lineHeight: 14, marginTop: 8 },
   handoffCard: { backgroundColor: colors.limeSoft, borderRadius: 12, marginTop: 12, padding: 12 },
   handoffTitle: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   handoffLocation: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 5 },
-  handoffHint: { color: colors.muted, fontSize: 10, marginTop: 4 },
   rejectedNote: { backgroundColor: colors.coralSoft, borderRadius: 11, marginTop: 12, padding: 11 },
   rejectedText: { color: colors.coral, fontSize: 11, lineHeight: 16 },
-  pendingNote: { backgroundColor: colors.goldSoft, borderRadius: 11, marginTop: 12, padding: 11 },
-  pendingText: { color: colors.gold, fontSize: 11, lineHeight: 16 },
   demoTag: { color: colors.faint, fontSize: 9, marginTop: 10, textAlign: 'right' },
   emptyCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, padding: 15 },
   emptyMark: { color: colors.faint, fontSize: 23 },

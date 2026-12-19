@@ -44,6 +44,17 @@ export function ErrorState({
   );
 }
 
+export function InlineErrorNotice({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <View accessibilityRole="alert" style={styles.inlineErrorNotice}>
+      <Text style={styles.inlineErrorMessage} numberOfLines={3}>{message}</Text>
+      <Pressable accessibilityRole="button" onPress={onRetry} style={({ pressed }) => [styles.inlineRetryButton, pressed && styles.pressed]}>
+        <Text style={styles.inlineRetryText}>다시 시도</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function ReportTypeBadge({ type }: { type: Report['type'] }) {
   const isLost = type === 'lost';
   return (
@@ -60,10 +71,11 @@ export function ItemVisual({ report, size = 'regular' }: { report: Report; size?
   const large = size === 'large';
   const compact = size === 'compact';
   const backgroundColor = report.type === 'lost' ? colors.coralSoft : colors.blueSoft;
-  if (report.photoUri) {
+  const photoUri = report.photoUris[0] ?? report.photoUri;
+  if (photoUri) {
     return (
       <Image
-        source={{ uri: report.photoUri }}
+        source={{ uri: photoUri }}
         style={[large ? styles.largeVisual : compact ? styles.compactVisual : styles.itemVisual, { backgroundColor }]}
         resizeMode="cover"
       />
@@ -209,7 +221,8 @@ export function PrimaryButton({
   );
 }
 
-export function formatDate(date: string) {
+export function formatDate(date: string | null) {
+  if (!date) return '날짜 모름';
   const [year, month, day] = date.split('-');
   if (!year || !month || !day) return date;
   return `${Number(month)}월 ${Number(day)}일`;
@@ -257,4 +270,8 @@ const styles = StyleSheet.create({
   asyncErrorDescription: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 5, textAlign: 'center' },
   asyncRetryButton: { backgroundColor: colors.limeSoft, borderRadius: 11, marginTop: 13, paddingHorizontal: 14, paddingVertical: 9 },
   asyncRetryText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
+  inlineErrorNotice: { alignItems: 'center', backgroundColor: colors.coralSoft, borderColor: '#E9C8BD', borderRadius: 13, borderWidth: 1, flexDirection: 'row', gap: 10, marginTop: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  inlineErrorMessage: { color: colors.coral, flex: 1, fontSize: 11, lineHeight: 16 },
+  inlineRetryButton: { backgroundColor: colors.surface, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7 },
+  inlineRetryText: { color: colors.forest, fontSize: 10, fontWeight: '700' },
 });
