@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { useMockReports } from '../../components/MockReportProvider';
@@ -11,9 +11,14 @@ const suggestedMessage = '안녕하세요. 제가 잃어버린 물건과 비슷�
 
 export default function ContactRequestScreen() {
   const { sourceReportId, candidateReportId } = useLocalSearchParams<{ sourceReportId: string; candidateReportId: string }>();
-  const { reports, contactRequests, createContactRequest } = useMockReports();
+  const { reports, myReportIds, contactRequests, requestLoading, requestError, refreshReports, refreshContactRequests, createContactRequest } = useMockReports();
   const [message, setMessage] = useState(suggestedMessage);
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  useFocusEffect(useCallback(() => {
+    void refreshReports();
+    void refreshContactRequests();
+  }, [refreshReports, refreshContactRequests]));
   const source = reports.find((report) => report.id === sourceReportId);
   const candidate = reports.find((report) => report.id === candidateReportId);
   const existingRequest = contactRequests.find((request) =>
@@ -23,22 +28,33 @@ export default function ContactRequestScreen() {
     && request.status !== 'rejected',
   );
 
-  const sendRequest = () => {
+  const canSend = Boolean(source && source.type === 'lost' && myReportIds.includes(source.id)
+    && candidate && candidate.type === 'found' && !myReportIds.includes(candidate.id));
+
+  const sendRequest = async () => {
+    if (sending) return;
     const trimmedMessage = message.trim();
     if (trimmedMessage.length < 5) {
       setError('상대가 확인할 수 있도록 요청 내용을 조금 더 적어주세요.');
       return;
     }
-    if (!source || source.type !== 'lost' || !candidate || candidate.type !== 'found') {
+    if (!source || !candidate || !canSend) {
       setError('매칭 후보 정보를 확인할 수 없어요. 후보 목록에서 다시 선택해 주세요.');
       return;
     }
-    createContactRequest({
-      sourceReportId: source.id,
-      candidateReportId: candidate.id,
-      message: trimmedMessage,
-    });
-    router.replace('/contact-requests');
+    setSending(true);
+    try {
+      await createContactRequest({
+        sourceReportId: source.id,
+        candidateReportId: candidate.id,
+        message: trimmedMessage,
+      });
+      router.replace('/contact-requests');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '연락 요청을 보내지 못했습니다.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -101,7 +117,7 @@ export default function ContactRequestScreen() {
                 textAlignVertical="top"
                 style={styles.messageInput}
               />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
+              {error || requestError ? <Text style={styles.errorText}>{error || requestError}</Text> : null}
 
               <View style={styles.privacyNote}>
                 <Text style={styles.privacyIcon}>i</Text>
@@ -118,8 +134,8 @@ export default function ContactRequestScreen() {
               <Text style={styles.submitText}>요청함 보기</Text><Text style={styles.submitArrow}>↗</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={sendRequest} disabled={!source || source.type !== 'lost' || !candidate || candidate.type !== 'found'} style={({ pressed }) => [styles.submitButton, (!source || source.type !== 'lost' || !candidate || candidate.type !== 'found') && styles.disabledButton, pressed && styles.pressed]}>
-              <Text style={styles.submitText}>비공개 연락 요청 보내기</Text><Text style={styles.submitArrow}>↗</Text>
+            <Pressable onPress={() => { void sendRequest(); }} disabled={!canSend || sending || requestLoading} style={({ pressed }) => [styles.submitButton, (!canSend || sending || requestLoading) && styles.disabledButton, pressed && styles.pressed]}>
+              <Text style={styles.submitText}>{sending ? '요청 보내는 중...' : '비공개 연락 요청 보내기'}</Text><Text style={styles.submitArrow}>↗</Text>
             </Pressable>
           )}
           <Text style={styles.bottomHint}>상대가 수락하면 요청함에서 다음 단계를 확인할 수 있어요.</Text>

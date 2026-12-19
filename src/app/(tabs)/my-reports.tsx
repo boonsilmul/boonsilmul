@@ -9,8 +9,11 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors, radius } from '../../../components/theme';
 
 export default function MyReportsScreen() {
-  const { reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports } = useMockReports();
-  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
+  const { reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports, refreshContactRequests } = useMockReports();
+  useFocusEffect(useCallback(() => {
+    void refreshReports();
+    void refreshContactRequests();
+  }, [refreshReports, refreshContactRequests]));
   const mine = myReportIds.map((id) => reports.find((report) => report.id === id)).filter((report) => report !== undefined);
   const openCount = mine.filter((report) => report.status === 'open').length;
   const returnedCount = mine.length - openCount;
