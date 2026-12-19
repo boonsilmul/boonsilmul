@@ -7,11 +7,11 @@ interface MockReportContextValue {
   myReportIds: string[];
   matches: MatchWithCandidate[];
   contactRequests: ContactRequest[];
-  addReport: (input: NewReportInput) => Report;
-  markReturned: (reportId: string) => void;
+  addReport: (input: NewReportInput) => Promise<Report>;
+  markReturned: (reportId: string) => Promise<void>;
   matchesFor: (reportId: string) => MatchWithCandidate[];
-  createContactRequest: (input: NewContactRequestInput) => ContactRequest;
-  respondToContactRequest: (requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => void;
+  createContactRequest: (input: NewContactRequestInput) => Promise<ContactRequest>;
+  respondToContactRequest: (requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => Promise<void>;
 }
 
 const MockReportContext = createContext<MockReportContextValue | null>(null);
@@ -21,7 +21,7 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
   const [myReportIds, setMyReportIds] = useState<string[]>([]);
   const [contactRequests, setContactRequests] = useState<ContactRequest[]>(DEMO_CONTACT_REQUESTS);
 
-  const addReport = useCallback((input: NewReportInput) => {
+  const addReport = useCallback(async (input: NewReportInput) => {
     const newReport: Report = {
       ...input,
       id: `local-${Date.now()}`,
@@ -33,7 +33,7 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     return newReport;
   }, []);
 
-  const markReturned = useCallback((reportId: string) => {
+  const markReturned = useCallback(async (reportId: string) => {
     setReports((current) =>
       current.map((report) =>
         report.id === reportId ? { ...report, status: 'returned' } : report,
@@ -41,7 +41,7 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     );
   }, []);
 
-  const createContactRequest = useCallback((input: NewContactRequestInput) => {
+  const createContactRequest = useCallback(async (input: NewContactRequestInput) => {
     const newRequest: ContactRequest = {
       ...input,
       id: `request-${Date.now()}`,
@@ -55,7 +55,7 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     return newRequest;
   }, []);
 
-  const respondToContactRequest = useCallback((requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => {
+  const respondToContactRequest = useCallback(async (requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => {
     setContactRequests((current) => current.map((request) => (
       request.id === requestId
         ? { ...request, status: decision, handoffLocation: decision === 'accepted' ? handoffLocation?.trim() || null : null }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
@@ -14,6 +14,7 @@ export default function ContactRequestScreen() {
   const { reports, contactRequests, createContactRequest } = useMockReports();
   const [message, setMessage] = useState(suggestedMessage);
   const [error, setError] = useState('');
+  const [isSending, setIsSending] = useState(false);
   const source = reports.find((report) => report.id === sourceReportId);
   const candidate = reports.find((report) => report.id === candidateReportId);
   const existingRequest = contactRequests.find((request) =>
@@ -23,7 +24,8 @@ export default function ContactRequestScreen() {
     && request.status !== 'rejected',
   );
 
-  const sendRequest = () => {
+  const sendRequest = async () => {
+    if (isSending) return;
     const trimmedMessage = message.trim();
     if (trimmedMessage.length < 5) {
       setError('상대가 확인할 수 있도록 요청 내용을 조금 더 적어주세요.');
@@ -33,12 +35,19 @@ export default function ContactRequestScreen() {
       setError('매칭 후보 정보를 확인할 수 없어요. 후보 목록에서 다시 선택해 주세요.');
       return;
     }
-    createContactRequest({
-      sourceReportId: source.id,
-      candidateReportId: candidate.id,
-      message: trimmedMessage,
-    });
-    router.replace('/contact-requests');
+    setIsSending(true);
+    try {
+      await createContactRequest({
+        sourceReportId: source.id,
+        candidateReportId: candidate.id,
+        message: trimmedMessage,
+      });
+      router.replace('/contact-requests');
+    } catch {
+      setError('요청을 보내지 못했어요. 메시지를 보존했으니 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
@@ -118,8 +127,8 @@ export default function ContactRequestScreen() {
               <Text style={styles.submitText}>요청함 보기</Text><Text style={styles.submitArrow}>↗</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={sendRequest} disabled={!source || source.type !== 'lost' || !candidate || candidate.type !== 'found'} style={({ pressed }) => [styles.submitButton, (!source || source.type !== 'lost' || !candidate || candidate.type !== 'found') && styles.disabledButton, pressed && styles.pressed]}>
-              <Text style={styles.submitText}>비공개 연락 요청 보내기</Text><Text style={styles.submitArrow}>↗</Text>
+            <Pressable onPress={sendRequest} disabled={isSending || !source || source.type !== 'lost' || !candidate || candidate.type !== 'found'} style={({ pressed }) => [styles.submitButton, (isSending || !source || source.type !== 'lost' || !candidate || candidate.type !== 'found') && styles.disabledButton, pressed && styles.pressed]}>
+              {isSending ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.submitText}>요청을 보내는 중</Text></> : <><Text style={styles.submitText}>비공개 연락 요청 보내기</Text><Text style={styles.submitArrow}>↗</Text></>}
             </Pressable>
           )}
           <Text style={styles.bottomHint}>상대가 수락하면 요청함에서 다음 단계를 확인할 수 있어요.</Text>

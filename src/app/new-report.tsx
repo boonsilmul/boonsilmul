@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Animated, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -52,9 +52,15 @@ export default function NewReportScreen() {
   const [description, setDescription] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const availablePlaces = getSpecificPlaces(building, floor);
 
   const choosePhoto = async () => {
+    if (isPickingPhoto || isSubmitting) return;
+    setPhotoError('');
+    setIsPickingPhoto(true);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -64,11 +70,14 @@ export default function NewReportScreen() {
       });
       if (!result.canceled) setPhotoUri(result.assets[0]?.uri ?? null);
     } catch {
-      Alert.alert('사진을 불러오지 못했어요', '잠시 후 다시 시도해 주세요.');
+      setPhotoError('사진을 불러오지 못했어요. 권한을 확인하고 다시 시도해 주세요.');
+    } finally {
+      setIsPickingPhoto(false);
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (isSubmitting || isPickingPhoto) return;
     const finalPlace = specificPlace === '기타' ? customPlace.trim() : specificPlace;
     const finalLocation = [building, floor, finalPlace, locationDetail.trim()].filter(Boolean).join(' · ');
     if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !finalPlace || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
@@ -77,19 +86,24 @@ export default function NewReportScreen() {
     }
     setError('');
     Keyboard.dismiss();
-    addReport({
-      type,
-      itemType,
-      itemName: itemName.trim(),
-      color: color.trim(),
-      location: finalLocation,
-      date: date.trim(),
-      photoUri,
-      description: description.trim(),
-    });
-    Alert.alert('신고를 등록했어요', '내 신고에서 작성한 내용을 확인할 수 있어요.', [
-      { text: '확인', onPress: () => router.replace('/(tabs)/my-reports') },
-    ]);
+    setIsSubmitting(true);
+    try {
+      await addReport({
+        type,
+        itemType,
+        itemName: itemName.trim(),
+        color: color.trim(),
+        location: finalLocation,
+        date: date.trim(),
+        photoUri,
+        description: description.trim(),
+      });
+      router.replace('/(tabs)/my-reports');
+    } catch {
+      setError('신고를 등록하지 못했어요. 입력 내용을 보존했으니 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -151,7 +165,7 @@ export default function NewReportScreen() {
             <Text style={styles.optional}>선택</Text>
           </View>
           <Text style={styles.fieldLabel}>사진</Text>
-          <Pressable onPress={choosePhoto} style={({ pressed }) => [styles.photoBox, pressed && styles.pressed]}>
+          <Pressable onPress={choosePhoto} disabled={isPickingPhoto || isSubmitting} style={({ pressed }) => [styles.photoBox, (isPickingPhoto || isSubmitting) && styles.photoBoxBusy, pressed && styles.pressed]}>
             {photoUri ? (
               <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
             ) : (
@@ -161,8 +175,11 @@ export default function NewReportScreen() {
                 <Text style={styles.photoHelp}>후보를 알아보기 쉽도록 물건 사진을 올려주세요</Text>
               </>
             )}
-            <View style={styles.photoAction}><Text style={styles.photoActionText}>{photoUri ? '사진 변경' : '사진 선택'}</Text></View>
+            <View style={styles.photoAction}>
+              {isPickingPhoto ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.photoActionText}>{photoUri ? '사진 변경' : '사진 선택'}</Text>}
+            </View>
           </Pressable>
+          {photoError ? <Text style={styles.errorText}>{photoError}</Text> : null}
           <Text style={styles.fieldLabel}>추가 설명</Text>
           <TextInput
             value={description}
@@ -178,8 +195,8 @@ export default function NewReportScreen() {
         </ScrollView>
 
         <View style={styles.bottomBar}>
-          <Pressable onPress={submit} style={({ pressed }) => [styles.submitButton, pressed && styles.pressed]}>
-            <Text style={styles.submitText}>신고 등록하기</Text><Text style={styles.submitArrow}>↗</Text>
+          <Pressable onPress={submit} disabled={isSubmitting || isPickingPhoto} style={({ pressed }) => [styles.submitButton, (isSubmitting || isPickingPhoto) && styles.submitBusy, pressed && styles.pressed]}>
+            {isSubmitting ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.submitText}>등록 중</Text></> : <><Text style={styles.submitText}>신고 등록하기</Text><Text style={styles.submitArrow}>↗</Text></>}
           </Pressable>
           <Text style={styles.bottomHint}>신고 내용은 매칭 후보를 찾는 데 사용돼요.</Text>
         </View>
@@ -280,11 +297,13 @@ const styles = StyleSheet.create({
   photoTitle: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 10 },
   photoHelp: { color: colors.muted, fontSize: 11, marginTop: 5, textAlign: 'center' },
   photoAction: { backgroundColor: colors.forest, borderRadius: 10, marginTop: 12, paddingHorizontal: 14, paddingVertical: 9 },
+  photoBoxBusy: { opacity: 0.7 },
   photoActionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   photoPreview: { height: 190, width: '100%' },
   errorText: { color: '#B74835', fontSize: 11, fontWeight: '700', marginTop: 4 },
   bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 11, paddingBottom: 8 },
   submitButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 52, justifyContent: 'center' },
+  submitBusy: { opacity: 0.7 },
   submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   submitArrow: { color: colors.lime, fontSize: 16, fontWeight: '700', marginLeft: 9 },
   bottomHint: { color: colors.muted, fontSize: 11, marginTop: 8, textAlign: 'center' },

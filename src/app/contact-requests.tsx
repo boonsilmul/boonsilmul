@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
@@ -18,21 +18,43 @@ export default function ContactRequestsScreen() {
   const { reports, contactRequests, respondToContactRequest } = useMockReports();
   const [handoffInputs, setHandoffInputs] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [busyDecision, setBusyDecision] = useState<Extract<ContactRequestStatus, 'accepted' | 'rejected'> | null>(null);
   const received = contactRequests.filter((request) => request.direction === 'received');
   const sent = contactRequests.filter((request) => request.direction === 'sent');
 
-  const respond = (request: ContactRequest, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>) => {
+  const respond = async (request: ContactRequest, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>) => {
+    if (busyRequestId) return;
     if (decision === 'accepted') {
       const handoffLocation = handoffInputs[request.id]?.trim() ?? '';
       if (handoffLocation.length < 3) {
         setErrors((current) => ({ ...current, [request.id]: '상대와 만날 장소를 3자 이상 입력해 주세요.' }));
         return;
       }
-      respondToContactRequest(request.id, decision, handoffLocation);
+      setBusyRequestId(request.id);
+      setBusyDecision(decision);
+      try {
+        await respondToContactRequest(request.id, decision, handoffLocation);
+        setErrors((current) => ({ ...current, [request.id]: '' }));
+      } catch {
+        setErrors((current) => ({ ...current, [request.id]: '응답을 저장하지 못했어요. 다시 시도해 주세요.' }));
+      } finally {
+        setBusyRequestId(null);
+        setBusyDecision(null);
+      }
     } else {
-      respondToContactRequest(request.id, decision);
+      setBusyRequestId(request.id);
+      setBusyDecision(decision);
+      try {
+        await respondToContactRequest(request.id, decision);
+        setErrors((current) => ({ ...current, [request.id]: '' }));
+      } catch {
+        setErrors((current) => ({ ...current, [request.id]: '응답을 저장하지 못했어요. 다시 시도해 주세요.' }));
+      } finally {
+        setBusyRequestId(null);
+        setBusyDecision(null);
+      }
     }
-    setErrors((current) => ({ ...current, [request.id]: '' }));
   };
 
   const renderRequest = (request: ContactRequest) => {
@@ -90,11 +112,11 @@ export default function ContactRequestsScreen() {
             />
             {errors[request.id] ? <Text style={styles.errorText}>{errors[request.id]}</Text> : null}
             <View style={styles.responseActions}>
-              <Pressable onPress={() => respond(request, 'rejected')} style={({ pressed }) => [styles.rejectButton, pressed && styles.pressed]}>
-                <Text style={styles.rejectText}>거절</Text>
+              <Pressable disabled={busyRequestId !== null} onPress={() => respond(request, 'rejected')} style={({ pressed }) => [styles.rejectButton, busyRequestId !== null && styles.responseBusy, pressed && styles.pressed]}>
+                {busyRequestId === request.id && busyDecision === 'rejected' ? <><ActivityIndicator color={colors.coral} size="small" /><Text style={styles.rejectText}>저장 중</Text></> : <Text style={styles.rejectText}>거절</Text>}
               </Pressable>
-              <Pressable onPress={() => respond(request, 'accepted')} style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed]}>
-                <Text style={styles.acceptText}>수락하고 장소 전달</Text>
+              <Pressable disabled={busyRequestId !== null} onPress={() => respond(request, 'accepted')} style={({ pressed }) => [styles.acceptButton, busyRequestId !== null && styles.responseBusy, pressed && styles.pressed]}>
+                {busyRequestId === request.id && busyDecision === 'accepted' ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.acceptText}>저장 중</Text></> : <Text style={styles.acceptText}>수락하고 장소 전달</Text>}
               </Pressable>
             </View>
             <Text style={styles.privateHint}>요청자와 신고 작성자에게만 전달 장소를 보여주는 화면 흐름이에요.</Text>
@@ -223,6 +245,7 @@ const styles = StyleSheet.create({
   rejectButton: { alignItems: 'center', backgroundColor: colors.coralSoft, borderRadius: 12, justifyContent: 'center', minHeight: 43, paddingHorizontal: 16 },
   rejectText: { color: colors.coral, fontSize: 12, fontWeight: '700' },
   acceptButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 12, flex: 1, justifyContent: 'center', minHeight: 43, paddingHorizontal: 12 },
+  responseBusy: { opacity: 0.65 },
   acceptText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   privateHint: { color: colors.faint, fontSize: 10, lineHeight: 14, marginTop: 8 },
   handoffCard: { backgroundColor: colors.limeSoft, borderRadius: 12, marginTop: 12, padding: 12 },

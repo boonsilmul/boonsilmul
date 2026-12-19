@@ -1,31 +1,48 @@
 import { useLocalSearchParams, router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMockReports } from '../../../components/MockReportProvider';
-import { ItemVisual, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
+import { ErrorState, ItemVisual, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
 import { colors, radius } from '../../../components/theme';
+import { useState } from 'react';
 
 export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { reports, matchesFor, markReturned } = useMockReports();
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [completionError, setCompletionError] = useState('');
   const report = reports.find((item) => item.id === id);
 
   if (!report) {
     return (
       <SafeAreaView style={styles.missingScreen} edges={['top']}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}><Text style={styles.backGlyph}>‹</Text></Pressable>
-        <Text style={styles.missingTitle}>신고를 찾을 수 없어요</Text>
-        <Text style={styles.missingBody}>목록으로 돌아가 다시 확인해 주세요.</Text>
+        <ErrorState
+          title="신고를 찾을 수 없어요"
+          description="목록으로 돌아가 다시 확인해 주세요."
+          onRetry={() => router.back()}
+        />
       </SafeAreaView>
     );
   }
 
   const candidates = matchesFor(report.id);
+  const completeReport = async () => {
+    setIsCompleting(true);
+    setCompletionError('');
+    try {
+      await markReturned(report.id);
+    } catch {
+      setCompletionError('완료 상태를 저장하지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.');
+    } finally {
+      setIsCompleting(false);
+    }
+  };
   const confirmReturned = () => {
+    if (isCompleting) return;
     Alert.alert('반환 완료로 바꿀까요?', '완료 처리하면 열린 후보 목록에서 제외돼요.', [
       { text: '취소', style: 'cancel' },
-      { text: '완료 처리', onPress: () => markReturned(report.id) },
+      { text: '완료 처리', onPress: () => { void completeReport(); } },
     ]);
   };
 
@@ -111,8 +128,9 @@ export default function ReportDetailScreen() {
 
       {report.status === 'open' ? (
         <View style={styles.bottomBar}>
-          <Pressable onPress={confirmReturned} style={({ pressed }) => [styles.completeButton, pressed && styles.pressed]}>
-            <Text style={styles.completeIcon}>✓</Text><Text style={styles.completeText}>반환 완료 처리</Text>
+          {completionError ? <Text style={styles.completionError}>{completionError}</Text> : null}
+          <Pressable onPress={confirmReturned} disabled={isCompleting} style={({ pressed }) => [styles.completeButton, isCompleting && styles.completing, pressed && styles.pressed]}>
+            {isCompleting ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.completeText}>저장 중</Text></> : <><Text style={styles.completeIcon}>✓</Text><Text style={styles.completeText}>반환 완료 처리</Text></>}
           </Pressable>
           <Text style={styles.bottomHint}>물건을 돌려받거나 전달한 뒤 완료해 주세요.</Text>
         </View>
@@ -192,6 +210,8 @@ const styles = StyleSheet.create({
   disclaimerText: { color: colors.muted, flex: 1, fontSize: 11, lineHeight: 16 },
   bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
   completeButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 50, justifyContent: 'center' },
+  completing: { opacity: 0.7 },
+  completionError: { color: colors.coral, fontSize: 11, marginBottom: 8, textAlign: 'center' },
   completeIcon: { color: colors.lime, fontSize: 16, fontWeight: '700', marginRight: 8 },
   completeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   bottomHint: { color: colors.muted, fontSize: 11, marginTop: 7, textAlign: 'center' },
