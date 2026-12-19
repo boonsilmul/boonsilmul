@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { EntranceView, ReportCard, SectionHeading } from '../../components/ui';
@@ -16,7 +16,8 @@ const filters: { key: Filter; label: string }[] = [
 ];
 
 export default function ReportsScreen() {
-  const { reports, matches } = useMockReports();
+  const { reports, matches, loading, loadError, refreshReports } = useMockReports();
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const orderedReports = useMemo(
@@ -94,17 +95,14 @@ export default function ReportsScreen() {
             <EntranceView motionKey={`${filter}-${query}`}>
               <View style={styles.emptyState}>
                 <View style={styles.emptyIcon}><Text style={styles.emptyGlyph}>⌕</Text></View>
-                <Text style={styles.emptyTitle}>신고를 찾지 못했어요</Text>
-                <Text style={styles.emptyBody}>검색어를 바꾸거나 다른 분류를 선택해 보세요.</Text>
+                <Text style={styles.emptyTitle}>{loading ? '신고를 불러오는 중이에요' : loadError ? '신고를 불러오지 못했어요' : '신고를 찾지 못했어요'}</Text>
+                <Text style={styles.emptyBody}>{loadError ?? (loading ? '잠시만 기다려 주세요.' : '검색어를 바꾸거나 다른 분류를 선택해 보세요.')}</Text>
               </View>
             </EntranceView>
           ) : null}
         </View>
 
-        <View style={styles.demoNotice}>
-          <Text style={styles.demoIcon}>i</Text>
-          <Text style={styles.demoText}>현재 목록은 화면 확인을 위한 예시 데이터예요.</Text>
-        </View>
+        {loadError ? <Pressable onPress={() => { void refreshReports(); }} style={styles.demoNotice}><Text style={styles.demoText}>다시 불러오기 ↻</Text></Pressable> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +9,8 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors, radius } from '../../../components/theme';
 
 export default function MyReportsScreen() {
-  const { reports, myReportIds, matches, contactRequests } = useMockReports();
+  const { reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports } = useMockReports();
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const mine = myReportIds.map((id) => reports.find((report) => report.id === id)).filter((report) => report !== undefined);
   const openCount = mine.filter((report) => report.status === 'open').length;
   const returnedCount = mine.length - openCount;
@@ -65,15 +67,15 @@ export default function MyReportsScreen() {
         ) : (
           <View style={styles.emptyCard}>
             <Mascot variant="happy" width={86} height={90} style={styles.emptyMascot} />
-            <Text style={styles.emptyTitle}>등록한 신고가 없어요</Text>
-            <Text style={styles.emptyDescription}>분실했거나 주운 물건을 등록하면{ '\n' }이곳에서 진행 상황을 볼 수 있어요.</Text>
-            <Pressable style={styles.emptyButton} onPress={() => router.push('/new-report')}><Text style={styles.emptyButtonText}>첫 신고 등록하기</Text><Text style={styles.emptyButtonArrow}>↗</Text></Pressable>
+            <Text style={styles.emptyTitle}>{loading ? '신고를 불러오는 중이에요' : loadError ? '신고를 불러오지 못했어요' : '등록한 신고가 없어요'}</Text>
+            <Text style={styles.emptyDescription}>{loadError ?? (loading ? '잠시만 기다려 주세요.' : '분실했거나 주운 물건을 등록하면 이곳에서 진행 상황을 볼 수 있어요.')}</Text>
+            {!loading ? <Pressable style={styles.emptyButton} onPress={loadError ? () => { void refreshReports(); } : () => router.push('/new-report')}><Text style={styles.emptyButtonText}>{loadError ? '다시 불러오기' : '첫 신고 등록하기'}</Text><Text style={styles.emptyButtonArrow}>↗</Text></Pressable> : null}
           </View>
         )}
 
         <View style={styles.noteCard}>
           <Text style={styles.noteIcon}>i</Text>
-          <Text style={styles.noteText}>현재는 화면 확인용 데모예요. 앱을 닫으면 이 기기에서 작성한 임시 신고는 사라집니다.</Text>
+          <Text style={styles.noteText}>등록한 신고는 앱을 다시 열어도 유지돼요.</Text>
         </View>
         <View style={{ height: 22 }} />
       </ScrollView>

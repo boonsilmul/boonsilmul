@@ -26,8 +26,7 @@ async function toReport(row: ReportRow): Promise<Report> {
     const { data, error } = await getSupabaseClient().storage
       .from(PHOTO_BUCKET)
       .createSignedUrl(row.photo_path, 60 * 60);
-    if (error) throw error;
-    photoUri = data.signedUrl;
+    if (!error) photoUri = data.signedUrl;
   }
 
   return {

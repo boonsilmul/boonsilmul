@@ -52,6 +52,7 @@ export default function NewReportScreen() {
   const [description, setDescription] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const availablePlaces = getSpecificPlaces(building, floor);
 
   const choosePhoto = async () => {
@@ -68,7 +69,8 @@ export default function NewReportScreen() {
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
+    if (submitting) return;
     const finalPlace = specificPlace === '기타' ? customPlace.trim() : specificPlace;
     const finalLocation = [building, floor, finalPlace, locationDetail.trim()].filter(Boolean).join(' · ');
     if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !finalPlace || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
@@ -77,19 +79,26 @@ export default function NewReportScreen() {
     }
     setError('');
     Keyboard.dismiss();
-    addReport({
-      type,
-      itemType,
-      itemName: itemName.trim(),
-      color: color.trim(),
-      location: finalLocation,
-      date: date.trim(),
-      photoUri,
-      description: description.trim(),
-    });
-    Alert.alert('신고를 등록했어요', '내 신고에서 작성한 내용을 확인할 수 있어요.', [
-      { text: '확인', onPress: () => router.replace('/(tabs)/my-reports') },
-    ]);
+    setSubmitting(true);
+    try {
+      await addReport({
+        type,
+        itemType,
+        itemName: itemName.trim(),
+        color: color.trim(),
+        location: finalLocation,
+        date: date.trim(),
+        photoUri,
+        description: description.trim(),
+      });
+      Alert.alert('신고를 등록했어요', '내 신고에서 작성한 내용을 확인할 수 있어요.', [
+        { text: '확인', onPress: () => router.replace('/(tabs)/my-reports') },
+      ]);
+    } catch (cause) {
+      Alert.alert('신고를 등록하지 못했어요', cause instanceof Error ? cause.message : '잠시 후 다시 시도해 주세요.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -178,8 +187,8 @@ export default function NewReportScreen() {
         </ScrollView>
 
         <View style={styles.bottomBar}>
-          <Pressable onPress={submit} style={({ pressed }) => [styles.submitButton, pressed && styles.pressed]}>
-            <Text style={styles.submitText}>신고 등록하기</Text><Text style={styles.submitArrow}>↗</Text>
+          <Pressable onPress={() => { void submit(); }} disabled={submitting} style={({ pressed }) => [styles.submitButton, submitting && { opacity: 0.6 }, pressed && styles.pressed]}>
+            <Text style={styles.submitText}>{submitting ? '등록 중...' : '신고 등록하기'}</Text><Text style={styles.submitArrow}>↗</Text>
           </Pressable>
           <Text style={styles.bottomHint}>신고 내용은 매칭 후보를 찾는 데 사용돼요.</Text>
         </View>

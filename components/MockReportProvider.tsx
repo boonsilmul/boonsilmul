@@ -1,45 +1,65 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { DEMO_CONTACT_REQUESTS, DEMO_MATCHES, DEMO_REPORTS } from './demoData';
+import { completeReport, getMyReports, getReports, registerReport } from '../services/reports';
 import type { ContactRequest, ContactRequestStatus, MatchWithCandidate, NewContactRequestInput, NewReportInput, Report } from './reportTypes';
 
-interface MockReportContextValue {
+interface ReportContextValue {
   reports: Report[];
   myReportIds: string[];
   matches: MatchWithCandidate[];
   contactRequests: ContactRequest[];
-  addReport: (input: NewReportInput) => Report;
-  markReturned: (reportId: string) => void;
+  loading: boolean;
+  loadError: string | null;
+  refreshReports: () => Promise<void>;
+  addReport: (input: NewReportInput) => Promise<Report>;
+  markReturned: (reportId: string) => Promise<void>;
   matchesFor: (reportId: string) => MatchWithCandidate[];
   createContactRequest: (input: NewContactRequestInput) => ContactRequest;
   respondToContactRequest: (requestId: string, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>, handoffLocation?: string) => void;
 }
 
-const MockReportContext = createContext<MockReportContextValue | null>(null);
+const ReportContext = createContext<ReportContextValue | null>(null);
 
+// The name remains for existing screens; reports now come from Supabase.
 export function MockReportProvider({ children }: React.PropsWithChildren) {
-  const [reports, setReports] = useState<Report[]>(DEMO_REPORTS);
+  const [reports, setReports] = useState<Report[]>([]);
   const [myReportIds, setMyReportIds] = useState<string[]>([]);
-  const [contactRequests, setContactRequests] = useState<ContactRequest[]>(DEMO_CONTACT_REQUESTS);
+  const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const addReport = useCallback((input: NewReportInput) => {
-    const newReport: Report = {
-      ...input,
-      id: `local-${Date.now()}`,
-      status: 'open',
-      createdAt: new Date().toISOString(),
-    };
-    setReports((current) => [newReport, ...current]);
-    setMyReportIds((current) => [newReport.id, ...current]);
-    return newReport;
+  const refreshReports = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [allReports, mine] = await Promise.all([getReports(), getMyReports()]);
+      setReports(allReports);
+      setMyReportIds(mine.map((report) => report.id));
+      setLoadError(null);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : '신고를 불러오지 못했습니다.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const markReturned = useCallback((reportId: string) => {
-    setReports((current) =>
-      current.map((report) =>
-        report.id === reportId ? { ...report, status: 'returned' } : report,
-      ),
-    );
+  const addReport = useCallback(async (input: NewReportInput) => {
+    const report = await registerReport(input);
+    setReports((current) => [report, ...current]);
+    setMyReportIds((current) => [report.id, ...current]);
+    setLoadError(null);
+    return report;
   }, []);
+
+  const markReturned = useCallback(async (reportId: string) => {
+    await completeReport(reportId);
+    setReports((current) => current.map((report) =>
+      report.id === reportId ? { ...report, status: 'returned' } : report,
+    ));
+    setLoadError(null);
+  }, []);
+
+  // Matching and private contact requests are connected in later B features.
+  const matches = useMemo<MatchWithCandidate[]>(() => [], []);
+  const matchesFor = useCallback((reportId: string) => matches.filter((match) => match.reportId === reportId), [matches]);
 
   const createContactRequest = useCallback((input: NewContactRequestInput) => {
     const newRequest: ContactRequest = {
@@ -63,29 +83,16 @@ export function MockReportProvider({ children }: React.PropsWithChildren) {
     )));
   }, []);
 
-  const matches = useMemo(
-    () =>
-      DEMO_MATCHES.flatMap((match) => {
-        const candidate = reports.find((report) => report.id === match.candidateReportId);
-        const source = reports.find((report) => report.id === match.reportId);
-        if (!candidate || !source || candidate.status !== 'open' || source.status !== 'open') return [];
-        return [{ ...match, candidate }];
-      }),
-    [reports],
-  );
-
-  const matchesFor = useCallback((reportId: string) => matches.filter((match) => match.reportId === reportId), [matches]);
-
   const value = useMemo(
-    () => ({ reports, myReportIds, matches, contactRequests, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest }),
-    [reports, myReportIds, matches, contactRequests, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest],
+    () => ({ reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest }),
+    [reports, myReportIds, matches, contactRequests, loading, loadError, refreshReports, addReport, markReturned, matchesFor, createContactRequest, respondToContactRequest],
   );
 
-  return <MockReportContext.Provider value={value}>{children}</MockReportContext.Provider>;
+  return <ReportContext.Provider value={value}>{children}</ReportContext.Provider>;
 }
 
 export function useMockReports() {
-  const context = useContext(MockReportContext);
+  const context = useContext(ReportContext);
   if (!context) throw new Error('useMockReports must be used within MockReportProvider');
   return context;
 }

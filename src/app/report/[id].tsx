@@ -1,4 +1,5 @@
-import { useLocalSearchParams, router } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
+import { useCallback } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,15 +9,17 @@ import { colors, radius } from '../../../components/theme';
 
 export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { reports, matchesFor, markReturned } = useMockReports();
+  const { reports, myReportIds, matchesFor, markReturned, loading, loadError, refreshReports } = useMockReports();
   const report = reports.find((item) => item.id === id);
+
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
 
   if (!report) {
     return (
       <SafeAreaView style={styles.missingScreen} edges={['top']}>
         <Pressable onPress={() => router.back()} style={styles.backButton}><Text style={styles.backGlyph}>‹</Text></Pressable>
-        <Text style={styles.missingTitle}>신고를 찾을 수 없어요</Text>
-        <Text style={styles.missingBody}>목록으로 돌아가 다시 확인해 주세요.</Text>
+        <Text style={styles.missingTitle}>{loading ? '신고를 불러오는 중이에요' : loadError ? '신고를 불러오지 못했어요' : '신고를 찾을 수 없어요'}</Text>
+        <Text style={styles.missingBody}>{loadError ?? '목록으로 돌아가 다시 확인해 주세요.'}</Text>
       </SafeAreaView>
     );
   }
@@ -25,7 +28,11 @@ export default function ReportDetailScreen() {
   const confirmReturned = () => {
     Alert.alert('반환 완료로 바꿀까요?', '완료 처리하면 열린 후보 목록에서 제외돼요.', [
       { text: '취소', style: 'cancel' },
-      { text: '완료 처리', onPress: () => markReturned(report.id) },
+      { text: '완료 처리', onPress: () => {
+        void markReturned(report.id).catch((cause: unknown) => {
+          Alert.alert('반환 완료에 실패했어요', cause instanceof Error ? cause.message : '잠시 후 다시 시도해 주세요.');
+        });
+      } },
     ]);
   };
 
@@ -98,7 +105,7 @@ export default function ReportDetailScreen() {
         ) : (
           <View style={styles.waitCard}>
             <View style={styles.waitIcon}><Text style={styles.waitGlyph}>⌕</Text></View>
-            <View style={styles.waitCopy}><Text style={styles.waitTitle}>새로운 후보를 기다리는 중</Text><Text style={styles.waitBody}>비슷한 신고가 들어오면 여기에 표시돼요.</Text></View>
+            <View style={styles.waitCopy}><Text style={styles.waitTitle}>매칭 기능 준비 중</Text><Text style={styles.waitBody}>후보 비교 기능을 연결하고 있어요.</Text></View>
           </View>
         )}
 
@@ -109,7 +116,7 @@ export default function ReportDetailScreen() {
         <View style={{ height: 16 }} />
       </ScrollView>
 
-      {report.status === 'open' ? (
+      {report.status === 'open' && myReportIds.includes(report.id) ? (
         <View style={styles.bottomBar}>
           <Pressable onPress={confirmReturned} style={({ pressed }) => [styles.completeButton, pressed && styles.pressed]}>
             <Text style={styles.completeIcon}>✓</Text><Text style={styles.completeText}>반환 완료 처리</Text>

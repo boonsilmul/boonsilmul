@@ -102,8 +102,8 @@ export default function MatchesScreen() {
           {shownMatches.length === 0 ? (
             <View style={styles.emptyCard}>
               <Text style={styles.emptySpark}>✦</Text>
-              <Text style={styles.emptyTitle}>아직 매칭 후보가 없어요</Text>
-              <Text style={styles.emptyBody}>새 신고가 등록되면 조건이 맞는{ '\n' }후보를 이곳에서 확인할 수 있어요.</Text>
+              <Text style={styles.emptyTitle}>매칭 기능 준비 중</Text>
+              <Text style={styles.emptyBody}>후보 비교 기능을 연결하고 있어요.</Text>
             </View>
           ) : null}
         </View>
