@@ -1,6 +1,6 @@
 import type { ContactRequest, ContactRequestStatus, NewContactRequestInput } from '../components/reportTypes';
 import { getSupabaseClient } from '../lib/supabase';
-import { ensureAnonymousUser } from './auth';
+import { requireAuthenticatedUser } from './auth';
 
 interface ContactRequestRow {
   id: string;
@@ -37,7 +37,7 @@ function toContactRequest(row: ContactRequestRow, userId: string): ContactReques
 }
 
 export async function getContactRequests(): Promise<ContactRequest[]> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   const { data, error } = await getSupabaseClient().from('contact_requests')
     .select('*')
     .order('created_at', { ascending: false });
@@ -46,7 +46,7 @@ export async function getContactRequests(): Promise<ContactRequest[]> {
 }
 
 export async function createContactRequest(input: NewContactRequestInput): Promise<ContactRequest> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   const message = input.message.trim();
   if (message.length < 5 || message.length > 160) throw new Error('요청 메시지는 5~160자로 입력해 주세요.');
   if (input.sourceReportId === input.candidateReportId) throw new Error('서로 다른 신고를 선택해 주세요.');
@@ -83,7 +83,7 @@ export async function respondToContactRequest(
   decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>,
   handoffLocation?: string,
 ): Promise<ContactRequest> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   const location = handoffLocation?.trim() ?? '';
   if (decision === 'accepted' && location.length < 3) throw new Error('전달 장소를 3자 이상 입력해 주세요.');
   const { data, error } = await getSupabaseClient().from('contact_requests')
