@@ -1,0 +1,121 @@
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../../../components/AppText';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Mascot } from '../../../components/Mascot';
+import { ReportCard } from '../../../components/ui';
+import { useMockReports } from '../../../components/MockReportProvider';
+import { colors, radius } from '../../../components/theme';
+
+export default function MyReportsScreen() {
+  const { reports, myReportIds, matches, contactRequests } = useMockReports();
+  const mine = myReportIds.map((id) => reports.find((report) => report.id === id)).filter((report) => report !== undefined);
+  const openCount = mine.filter((report) => report.status === 'open').length;
+  const returnedCount = mine.length - openCount;
+  const pendingRequests = contactRequests.filter((request) => request.direction === 'received' && request.status === 'pending').length;
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.eyebrow}>MY ACTIVITY</Text>
+            <Text style={styles.title}>내 신고</Text>
+          </View>
+          <View style={styles.headerActions}>
+            <Pressable style={styles.requestsButton} onPress={() => router.push('/contact-requests')}>
+              <Text style={styles.requestsGlyph}>▤</Text>
+              <Text style={styles.requestsButtonText}>요청함</Text>
+              {pendingRequests > 0 ? <View style={styles.requestBadge}><Text style={styles.requestBadgeText}>{pendingRequests}</Text></View> : null}
+            </Pressable>
+            <Pressable style={styles.addButton} onPress={() => router.push('/new-report')}><Text style={styles.addGlyph}>＋</Text></Pressable>
+          </View>
+        </View>
+
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryTop}>
+            <View><Text style={styles.summaryLabel}>이번에 등록한 신고</Text><Text style={styles.summaryTitle}>내 물건의 소식을 확인해요</Text></View>
+          </View>
+          <View style={styles.summaryStats}>
+            <View style={styles.summaryStat}><Text style={styles.summaryNumber}>{openCount}</Text><Text style={styles.summaryCaption}>진행 중</Text></View>
+            <View style={styles.summarySeparator} />
+            <View style={styles.summaryStat}><Text style={styles.summaryNumber}>{returnedCount}</Text><Text style={styles.summaryCaption}>반환 완료</Text></View>
+          </View>
+        </View>
+
+        <View style={styles.listHeader}>
+          <Text style={styles.listTitle}>등록한 신고</Text>
+          <Text style={styles.listCount}>{mine.length}건</Text>
+        </View>
+        {mine.length > 0 ? (
+          <View style={styles.list}>
+            {mine.map((report) => {
+              const reportMatches = matches.filter((match) => match.reportId === report.id);
+              return (
+                <ReportCard
+                  key={report.id}
+                  report={report}
+                  matchCount={reportMatches.length}
+                  bestScore={reportMatches[0]?.score}
+                  onPress={() => router.push({ pathname: '/report/[id]', params: { id: report.id } })}
+                />
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Mascot variant="happy" width={86} height={90} style={styles.emptyMascot} />
+            <Text style={styles.emptyTitle}>등록한 신고가 없어요</Text>
+            <Text style={styles.emptyDescription}>분실했거나 주운 물건을 등록하면{ '\n' }이곳에서 진행 상황을 볼 수 있어요.</Text>
+            <Pressable style={styles.emptyButton} onPress={() => router.push('/new-report')}><Text style={styles.emptyButtonText}>첫 신고 등록하기</Text><Text style={styles.emptyButtonArrow}>↗</Text></Pressable>
+          </View>
+        )}
+
+        <View style={styles.noteCard}>
+          <Text style={styles.noteIcon}>i</Text>
+          <Text style={styles.noteText}>현재는 화면 확인용 데모예요. 앱을 닫으면 이 기기에서 작성한 임시 신고는 사라집니다.</Text>
+        </View>
+        <View style={{ height: 22 }} />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { backgroundColor: colors.background, flex: 1 },
+  content: { paddingBottom: 24, paddingHorizontal: 20 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingBottom: 20, paddingTop: 12 },
+  eyebrow: { color: colors.forest, fontSize: 11, fontWeight: '600', letterSpacing: 0.2 },
+  title: { color: colors.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.7, marginTop: 5 },
+  headerActions: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+  requestsButton: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 14, borderWidth: 1, flexDirection: 'row', gap: 5, height: 42, paddingHorizontal: 10 },
+  requestsGlyph: { color: colors.forest, fontSize: 13, fontWeight: '700' },
+  requestsButtonText: { color: colors.ink, fontSize: 11, fontWeight: '700' },
+  requestBadge: { alignItems: 'center', backgroundColor: colors.coral, borderRadius: radius.pill, height: 17, justifyContent: 'center', minWidth: 17, paddingHorizontal: 4 },
+  requestBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
+  addButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 15, height: 43, justifyContent: 'center', width: 43 },
+  addGlyph: { color: colors.lime, fontSize: 25, lineHeight: 28 },
+  summaryCard: { backgroundColor: colors.paper, borderRadius: 19, padding: 18 },
+  summaryTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  summaryLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  summaryTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 5 },
+  summaryStats: { alignItems: 'center', borderTopColor: colors.paperLine, borderTopWidth: 1, flexDirection: 'row', marginTop: 13, paddingTop: 12 },
+  summaryStat: { alignItems: 'center', flexDirection: 'row', gap: 7 },
+  summaryNumber: { color: colors.forest, fontSize: 16, fontWeight: '700' },
+  summaryCaption: { color: colors.muted, fontSize: 12 },
+  summarySeparator: { backgroundColor: colors.paperLine, height: 20, marginHorizontal: 16, width: 1 },
+  listHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 26 },
+  listTitle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  listCount: { color: colors.muted, fontSize: 11 },
+  list: { gap: 10 },
+  emptyCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 18, borderWidth: 1, paddingHorizontal: 22, paddingVertical: 24 },
+  emptyMascot: { marginBottom: 2 },
+  emptyTitle: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 4 },
+  emptyDescription: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 7, textAlign: 'center' },
+  emptyButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: radius.medium, flexDirection: 'row', gap: 8, marginTop: 18, paddingHorizontal: 17, paddingVertical: 12 },
+  emptyButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  emptyButtonArrow: { color: colors.lime, fontSize: 13, fontWeight: '700' },
+  noteCard: { alignItems: 'flex-start', backgroundColor: colors.paper, borderRadius: 13, flexDirection: 'row', gap: 9, marginTop: 15, padding: 12 },
+  noteIcon: { alignItems: 'center', borderColor: colors.muted, borderRadius: 8, borderWidth: 1, color: colors.muted, fontSize: 11, fontWeight: '700', height: 15, lineHeight: 14, textAlign: 'center', width: 15 },
+  noteText: { color: colors.muted, flex: 1, fontSize: 11, lineHeight: 16 },
+});

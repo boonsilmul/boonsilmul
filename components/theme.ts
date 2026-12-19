@@ -1,0 +1,30 @@
+export const colors = {
+  background: '#F7F3EB',
+  surface: '#FFFEFA',
+  ink: '#302A24',
+  muted: '#756C61',
+  faint: '#A79C8E',
+  line: '#E7DFD2',
+  forest: '#355B45',
+  forestDark: '#264533',
+  lime: '#D9E8D7',
+  limeSoft: '#EEF3EA',
+  coral: '#C76F5E',
+  coralSoft: '#F8EAE4',
+  blue: '#58775E',
+  blueSoft: '#EAF1E8',
+  gold: '#A97B37',
+  goldSoft: '#F7EFDE',
+  shadow: '#5A4630',
+  paper: '#F0E6D5',
+  paperLine: '#E1D1B8',
+  caramel: '#B88758',
+  caramelSoft: '#F4E9DB',
+} as const;
+
+export const radius = {
+  small: 12,
+  medium: 18,
+  large: 24,
+  pill: 999,
+} as const;
