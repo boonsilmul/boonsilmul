@@ -1,16 +1,17 @@
 import { useCallback, useState } from 'react';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMockReports } from '../../../components/MockReportProvider';
-import { ErrorState, ItemVisual, LoadingState, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
+import { ErrorState, InlineErrorNotice, ItemVisual, LoadingState, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
 import { colors, radius } from '../../../components/theme';
 
 export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { reports, myReportIds, matchesFor, markReturned, loading, loadError, refreshReports } = useMockReports();
   const [isCompleting, setIsCompleting] = useState(false);
+  const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [completionError, setCompletionError] = useState('');
   useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const report = reports.find((item) => item.id === id);
@@ -60,17 +61,34 @@ export default function ReportDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <ItemVisual report={report} size="large" />
+        {loadError ? <InlineErrorNotice message={loadError} onRetry={() => { void refreshReports(); }} /> : null}
+        {selectedPhotoUri && report.photoUris.includes(selectedPhotoUri) ? (
+          <Image source={{ uri: selectedPhotoUri }} style={styles.mainPhoto} resizeMode="cover" />
+        ) : <ItemVisual report={report} size="large" />}
+        {report.photoUris.length > 1 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoGallery}>
+            {report.photoUris.map((uri, index) => (
+              <Pressable
+                key={uri}
+                accessibilityRole="button"
+                accessibilityLabel={`신고 사진 ${index + 1} 보기`}
+                accessibilityState={{ selected: (selectedPhotoUri ?? report.photoUris[0]) === uri }}
+                onPress={() => setSelectedPhotoUri(uri)}
+                style={[styles.photoGalleryThumb, (selectedPhotoUri ?? report.photoUris[0]) === uri && styles.photoGalleryThumbSelected]}
+              >
+                <Image source={{ uri }} style={styles.photoGalleryImage} resizeMode="cover" />
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
         <View style={styles.badgeRow}>
           <ReportTypeBadge type={report.type} />
           <View style={[styles.statusBadge, report.status === 'returned' && styles.statusBadgeDone]}>
             <View style={[styles.statusDot, report.status === 'returned' && styles.statusDotDone]} />
             <Text style={[styles.statusText, report.status === 'returned' && styles.statusTextDone]}>{report.status === 'returned' ? '반환 완료' : '진행 중'}</Text>
           </View>
-          <Text style={styles.dateText}>{formatDate(report.date)} 신고</Text>
         </View>
         <Text style={styles.itemName}>{report.itemName}</Text>
-        <Text style={styles.itemSubtitle}>{report.itemType} · {report.color}</Text>
 
         <View style={styles.infoGrid}>
           <InfoTile icon="◈" label="종류 · 색상" value={`${report.itemType} · ${report.color}`} />
@@ -80,7 +98,6 @@ export default function ReportDetailScreen() {
         <View style={styles.locationCard}>
           <View style={styles.locationGlyphBox}><Text style={styles.locationGlyph}>⌖</Text></View>
           <View style={styles.locationCopy}><Text style={styles.locationCaption}>신고 장소</Text><Text style={styles.locationName}>{report.location}</Text></View>
-          <Text style={styles.locationCampus}>중부대학교</Text>
         </View>
 
         {report.description ? (
@@ -91,7 +108,7 @@ export default function ReportDetailScreen() {
         ) : null}
 
         <View style={styles.matchesHeading}>
-          <View><Text style={styles.blockTitle}>매칭 후보</Text><Text style={styles.blockSub}>입력 정보와 비슷한 신고예요</Text></View>
+          <View><Text style={styles.blockTitle}>매칭 후보</Text></View>
           {candidates.length > 0 ? <Text style={styles.candidateCount}>{candidates.length}건</Text> : null}
         </View>
 
@@ -118,14 +135,10 @@ export default function ReportDetailScreen() {
         ) : (
           <View style={styles.waitCard}>
             <View style={styles.waitIcon}><Text style={styles.waitGlyph}>⌕</Text></View>
-            <View style={styles.waitCopy}><Text style={styles.waitTitle}>아직 매칭 후보가 없어요</Text><Text style={styles.waitBody}>비슷한 습득 신고가 등록되면 여기에 표시돼요.</Text></View>
+            <View style={styles.waitCopy}><Text style={styles.waitTitle}>아직 매칭 후보가 없어요</Text></View>
           </View>
         )}
 
-        <View style={styles.disclaimer}>
-          <Text style={styles.disclaimerIcon}>ⓘ</Text>
-          <Text style={styles.disclaimerText}>매칭 점수는 입력 조건의 일치도예요. 실제 동일 물건인지 사진과 숨은 특징을 확인해 주세요.</Text>
-        </View>
         <View style={{ height: 16 }} />
       </ScrollView>
 
@@ -135,7 +148,6 @@ export default function ReportDetailScreen() {
           <Pressable onPress={confirmReturned} disabled={isCompleting} style={({ pressed }) => [styles.completeButton, isCompleting && styles.completing, pressed && styles.pressed]}>
             {isCompleting ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.completeText}>저장 중</Text></> : <><Text style={styles.completeIcon}>✓</Text><Text style={styles.completeText}>반환 완료 처리</Text></>}
           </Pressable>
-          <Text style={styles.bottomHint}>물건을 돌려받거나 전달한 뒤 완료해 주세요.</Text>
         </View>
       ) : null}
     </SafeAreaView>
@@ -167,9 +179,12 @@ const styles = StyleSheet.create({
   statusDotDone: { backgroundColor: colors.forest },
   statusText: { color: colors.muted, fontSize: 11, fontWeight: '600' },
   statusTextDone: { color: colors.forest },
-  dateText: { color: colors.faint, fontSize: 11, marginLeft: 'auto' },
   itemName: { color: colors.ink, fontSize: 28, fontWeight: '700', letterSpacing: -0.6, marginTop: 10 },
-  itemSubtitle: { color: colors.muted, fontSize: 14, marginTop: 5 },
+  mainPhoto: { backgroundColor: colors.paper, borderRadius: 22, height: 190, width: '100%' },
+  photoGallery: { flexDirection: 'row', gap: 8, paddingTop: 9 },
+  photoGalleryThumb: { borderColor: 'transparent', borderRadius: 12, borderWidth: 2, height: 66, overflow: 'hidden', width: 66 },
+  photoGalleryThumbSelected: { borderColor: colors.forest },
+  photoGalleryImage: { backgroundColor: colors.paper, height: '100%', width: '100%' },
   infoGrid: { flexDirection: 'row', gap: 10, marginTop: 19 },
   infoTile: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 16, borderWidth: 1, flex: 1, gap: 10, minHeight: 76, paddingHorizontal: 11, paddingVertical: 13 },
   infoIcon: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 11, height: 32, justifyContent: 'center', width: 32 },
@@ -182,12 +197,10 @@ const styles = StyleSheet.create({
   locationCopy: { flex: 1, marginLeft: 10 },
   locationCaption: { color: colors.muted, fontSize: 11 },
   locationName: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 4 },
-  locationCampus: { backgroundColor: colors.paper, borderRadius: 9, color: colors.muted, fontSize: 11, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 6 },
   descriptionCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 17, borderWidth: 1, marginTop: 10, padding: 14 },
   blockTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
   descriptionText: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 8 },
   matchesHeading: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, marginTop: 24 },
-  blockSub: { color: colors.muted, fontSize: 11, marginTop: 4 },
   candidateCount: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   candidateList: { gap: 9 },
   candidateCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 17, borderWidth: 1, padding: 12 },
@@ -204,20 +217,15 @@ const styles = StyleSheet.create({
   waitGlyph: { color: colors.muted, fontSize: 24 },
   waitCopy: { marginLeft: 11 },
   waitTitle: { color: colors.ink, fontSize: 13, fontWeight: '600' },
-  waitBody: { color: colors.muted, fontSize: 11, marginTop: 4 },
   doneNote: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 15, flexDirection: 'row', gap: 8, padding: 13 },
   doneCheck: { color: colors.forest, fontSize: 16, fontWeight: '700' },
   doneText: { color: colors.forest, flex: 1, fontSize: 11, fontWeight: '700', lineHeight: 15 },
-  disclaimer: { alignItems: 'flex-start', backgroundColor: colors.goldSoft, borderRadius: 13, flexDirection: 'row', gap: 8, marginTop: 14, padding: 11 },
-  disclaimerIcon: { color: colors.gold, fontSize: 12, fontWeight: '700' },
-  disclaimerText: { color: colors.muted, flex: 1, fontSize: 11, lineHeight: 16 },
   bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
   completeButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 50, justifyContent: 'center' },
   completing: { opacity: 0.7 },
   completionError: { color: colors.coral, fontSize: 11, marginBottom: 8, textAlign: 'center' },
   completeIcon: { color: colors.lime, fontSize: 16, fontWeight: '700', marginRight: 8 },
   completeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  bottomHint: { color: colors.muted, fontSize: 11, marginTop: 7, textAlign: 'center' },
   pressed: { opacity: 0.86 },
   missingScreen: { alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center', padding: 20 },
   missingTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', marginTop: 20 },

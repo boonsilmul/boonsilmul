@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "중부 FIND",
+    "name": "다시만나",
     "slug": "joongbu-find",
     "owner": "wjd0419",
     "version": "1.0.0",
     "scheme": "joongbufind",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/android-icon-foreground-dasimanna.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -14,15 +14,12 @@
     "android": {
       "package": "com.boonsilmul.joongbufind",
       "adaptiveIcon": {
-        "backgroundColor": "#F7F3EB",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/android-icon-foreground-dasimanna.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/android-icon-foreground-dasimanna.png"
     },
     "plugins": [
       [

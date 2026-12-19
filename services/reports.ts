@@ -13,21 +13,23 @@ interface ReportRow {
   item_name: string;
   color: string;
   location: string;
-  occurred_on: string;
+  occurred_on: string | null;
   description: string;
   photo_path: string | null;
+  photo_paths?: string[] | null;
   status: ReportStatus;
   created_at: string;
 }
 
 async function toReport(row: ReportRow): Promise<Report> {
-  let photoUri: string | null = null;
-  if (row.photo_path) {
+  const photoPaths = row.photo_paths?.length ? row.photo_paths : row.photo_path ? [row.photo_path] : [];
+  const photoUris = await Promise.all(photoPaths.map(async (path) => {
     const { data, error } = await getSupabaseClient().storage
       .from(PHOTO_BUCKET)
-      .createSignedUrl(row.photo_path, 60 * 60);
-    if (!error) photoUri = data.signedUrl;
-  }
+      .createSignedUrl(path, 60 * 60);
+    return error ? null : data.signedUrl;
+  }));
+  const availablePhotoUris = photoUris.filter((uri): uri is string => uri !== null);
 
   return {
     id: row.id,
@@ -37,7 +39,8 @@ async function toReport(row: ReportRow): Promise<Report> {
     color: row.color,
     location: row.location,
     date: row.occurred_on,
-    photoUri,
+    photoUri: availablePhotoUris[0] ?? null,
+    photoUris: availablePhotoUris,
     description: row.description,
     status: row.status,
     createdAt: row.created_at,
@@ -76,38 +79,50 @@ function photoFormat(uri: string): { extension: string; contentType: string } {
 export async function registerReport(input: NewReportInput): Promise<Report> {
   const user = await ensureAnonymousUser();
   const supabase = getSupabaseClient();
-  let photoPath: string | null = null;
+  const uploadedPhotoPaths: string[] = [];
+  let reportRow: ReportRow;
 
-  if (input.photoUri) {
-    const response = await fetch(input.photoUri);
-    if (!response.ok) throw new Error('선택한 사진을 읽지 못했습니다.');
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('사진은 6MB 이하여야 합니다.');
-    const format = photoFormat(input.photoUri);
-    photoPath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${format.extension}`;
-    const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(photoPath, bytes, {
-      contentType: format.contentType,
-      upsert: false,
-    });
+  try {
+    for (const [index, uri] of input.photoUris.slice(0, 5).entries()) {
+      const response = await fetch(uri);
+      if (!response.ok) throw new Error('선택한 사진을 읽지 못했습니다.');
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('사진 한 장은 6MB 이하여야 합니다.');
+      const format = photoFormat(uri);
+      const photoPath = `${user.id}/${Date.now()}-${index}-${Math.random().toString(36).slice(2)}.${format.extension}`;
+      const { error: uploadError } = await supabase.storage.from(PHOTO_BUCKET).upload(photoPath, bytes, {
+        contentType: format.contentType,
+        upsert: false,
+      });
+      if (uploadError) throw uploadError;
+      uploadedPhotoPaths.push(photoPath);
+    }
+
+    const { data, error } = await supabase.from('reports').insert({
+      owner_id: user.id,
+      type: input.type,
+      item_type: input.itemType,
+      item_name: input.itemName,
+      color: input.color,
+      location: input.location,
+      occurred_on: input.date,
+      description: input.description,
+      photo_path: uploadedPhotoPaths[0] ?? null,
+      photo_paths: uploadedPhotoPaths,
+    }).select('*').single();
     if (error) throw error;
-  }
-
-  const { data, error } = await supabase.from('reports').insert({
-    owner_id: user.id,
-    type: input.type,
-    item_type: input.itemType,
-    item_name: input.itemName,
-    color: input.color,
-    location: input.location,
-    occurred_on: input.date,
-    description: input.description,
-    photo_path: photoPath,
-  }).select('*').single();
-  if (error) {
-    if (photoPath) await supabase.storage.from(PHOTO_BUCKET).remove([photoPath]);
+    reportRow = data as ReportRow;
+  } catch (error) {
+    if (uploadedPhotoPaths.length) {
+      try {
+        await supabase.storage.from(PHOTO_BUCKET).remove(uploadedPhotoPaths);
+      } catch {
+        // Keep the original registration error.
+      }
+    }
     throw error;
   }
-  return toReport(data as ReportRow);
+  return toReport(reportRow);
 }
 
 export async function completeReport(reportId: string): Promise<void> {
