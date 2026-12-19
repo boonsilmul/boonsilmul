@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { useMockReports } from '../../components/MockReportProvider';
@@ -15,11 +15,15 @@ const statusLabels: Record<ContactRequestStatus, string> = {
 };
 
 export default function ContactRequestsScreen() {
-  const { reports, contactRequests, respondToContactRequest } = useMockReports();
+  const { reports, contactRequests, requestLoading, requestError, refreshReports, refreshContactRequests, respondToContactRequest } = useMockReports();
   const [handoffInputs, setHandoffInputs] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
   const [busyDecision, setBusyDecision] = useState<Extract<ContactRequestStatus, 'accepted' | 'rejected'> | null>(null);
+  useFocusEffect(useCallback(() => {
+    void refreshReports();
+    void refreshContactRequests();
+  }, [refreshReports, refreshContactRequests]));
   const received = contactRequests.filter((request) => request.direction === 'received');
   const sent = contactRequests.filter((request) => request.direction === 'sent');
 
@@ -119,7 +123,7 @@ export default function ContactRequestsScreen() {
                 {busyRequestId === request.id && busyDecision === 'accepted' ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.acceptText}>저장 중</Text></> : <Text style={styles.acceptText}>수락하고 장소 전달</Text>}
               </Pressable>
             </View>
-            <Text style={styles.privateHint}>요청자와 신고 작성자에게만 전달 장소를 보여주는 화면 흐름이에요.</Text>
+            <Text style={styles.privateHint}>요청자와 신고 작성자만 전달 장소를 확인할 수 있어요.</Text>
           </View>
         ) : request.status === 'accepted' ? (
           <View style={styles.handoffCard}>
@@ -152,10 +156,10 @@ export default function ContactRequestsScreen() {
           <Text style={styles.totalCount}>{contactRequests.length}건</Text>
         </View>
 
-        <View style={styles.demoNotice}>
+        <Pressable onPress={requestError ? () => { void refreshContactRequests(); } : undefined} style={styles.demoNotice}>
           <Text style={styles.noticeIcon}>i</Text>
-          <Text style={styles.noticeText}>지금은 화면 확인용 상태예요. 실제 요청자만 내용을 보도록 하는 권한은 B의 데이터 연결 단계에서 적용해야 합니다.</Text>
-        </View>
+          <Text style={styles.noticeText}>{requestError ?? '요청 내용과 전달 장소는 두 당사자에게만 보여요.'}</Text>
+        </Pressable>
 
         <View style={styles.sectionHeader}>
           <View><Text style={styles.sectionTitle}>받은 요청</Text><Text style={styles.sectionCaption}>습득 신고에 도착한 연락 요청</Text></View>
@@ -163,7 +167,7 @@ export default function ContactRequestsScreen() {
         </View>
         <View style={styles.requestList}>
           {received.map(renderRequest)}
-          {received.length === 0 ? <EmptyNotice title="받은 요청이 없어요" body="매칭 후보의 연락 요청이 여기에 표시돼요." /> : null}
+          {received.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '받은 요청이 없어요'} body={requestError ?? '습득 신고에 도착한 연락 요청이 여기에 표시돼요.'} /> : null}
         </View>
 
         <View style={styles.sectionHeader}>
@@ -172,7 +176,7 @@ export default function ContactRequestsScreen() {
         </View>
         <View style={styles.requestList}>
           {sent.map(renderRequest)}
-          {sent.length === 0 ? <EmptyNotice title="보낸 요청이 없어요" body="매칭 후보에서 연락 요청을 보내면 여기에 표시돼요." /> : null}
+          {sent.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '보낸 요청이 없어요'} body={requestError ?? '매칭 후보에서 연락 요청을 보내면 여기에 표시돼요.'} /> : null}
         </View>
         <View style={styles.bottomSpace} />
       </ScrollView>

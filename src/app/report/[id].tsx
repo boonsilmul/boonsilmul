@@ -1,27 +1,30 @@
-import { useLocalSearchParams, router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMockReports } from '../../../components/MockReportProvider';
-import { ErrorState, ItemVisual, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
+import { ErrorState, ItemVisual, LoadingState, ReportTypeBadge, ScoreBadge, formatDate } from '../../../components/ui';
 import { colors, radius } from '../../../components/theme';
-import { useState } from 'react';
 
 export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { reports, matchesFor, markReturned } = useMockReports();
+  const { reports, myReportIds, matchesFor, markReturned, loading, loadError, refreshReports } = useMockReports();
   const [isCompleting, setIsCompleting] = useState(false);
   const [completionError, setCompletionError] = useState('');
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const report = reports.find((item) => item.id === id);
 
   if (!report) {
     return (
       <SafeAreaView style={styles.missingScreen} edges={['top']}>
-        <ErrorState
-          title="신고를 찾을 수 없어요"
-          description="목록으로 돌아가 다시 확인해 주세요."
-          onRetry={() => router.back()}
-        />
+        {loading ? <LoadingState message="신고를 불러오는 중이에요" /> : (
+          <ErrorState
+            title={loadError ? '신고를 불러오지 못했어요' : '신고를 찾을 수 없어요'}
+            description={loadError ?? '목록으로 돌아가 다시 확인해 주세요.'}
+            onRetry={loadError ? () => { void refreshReports(); } : () => router.back()}
+          />
+        )}
       </SafeAreaView>
     );
   }
@@ -115,7 +118,7 @@ export default function ReportDetailScreen() {
         ) : (
           <View style={styles.waitCard}>
             <View style={styles.waitIcon}><Text style={styles.waitGlyph}>⌕</Text></View>
-            <View style={styles.waitCopy}><Text style={styles.waitTitle}>새로운 후보를 기다리는 중</Text><Text style={styles.waitBody}>비슷한 신고가 들어오면 여기에 표시돼요.</Text></View>
+            <View style={styles.waitCopy}><Text style={styles.waitTitle}>아직 매칭 후보가 없어요</Text><Text style={styles.waitBody}>비슷한 습득 신고가 등록되면 여기에 표시돼요.</Text></View>
           </View>
         )}
 
@@ -126,7 +129,7 @@ export default function ReportDetailScreen() {
         <View style={{ height: 16 }} />
       </ScrollView>
 
-      {report.status === 'open' ? (
+      {report.status === 'open' && myReportIds.includes(report.id) ? (
         <View style={styles.bottomBar}>
           {completionError ? <Text style={styles.completionError}>{completionError}</Text> : null}
           <Pressable onPress={confirmReturned} disabled={isCompleting} style={({ pressed }) => [styles.completeButton, isCompleting && styles.completing, pressed && styles.pressed]}>

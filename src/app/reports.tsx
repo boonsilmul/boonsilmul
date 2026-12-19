@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { EntranceView, ReportCard, SectionHeading } from '../../components/ui';
@@ -47,23 +47,26 @@ const dateRanges: { key: DateRange; label: string; caption: string }[] = [
 const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7층', '층 모름'];
 const places = ['카페테리아', '도서관', '학식식당', '편의점', '흡연장', '강의실', '복도', '화장실', '계단/엘리베이터', '기타'];
 
-function isWithinDateRange(dateValue: string, range: DateRange) {
+function isWithinDateRange(createdAt: string, range: DateRange) {
   if (range === 'all') return true;
 
-  const reportDate = new Date(`${dateValue}T00:00:00`);
-  if (Number.isNaN(reportDate.getTime())) return false;
+  const registrationDate = new Date(createdAt);
+  if (Number.isNaN(registrationDate.getTime())) return false;
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  if (range === 'today') return reportDate.getTime() === today.getTime();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  if (range === 'today') return registrationDate >= today && registrationDate < tomorrow;
 
   const firstDay = new Date(today);
   firstDay.setDate(today.getDate() - 6);
-  return reportDate >= firstDay && reportDate <= today;
+  return registrationDate >= firstDay && registrationDate < tomorrow;
 }
 
 export default function ReportsScreen() {
-  const { reports, matches } = useMockReports();
+  const { reports, matches, loading, loadError, refreshReports } = useMockReports();
+  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
   const [filters, setFilters] = useState<ReportFilters>(initialFilters);
   const [draftFilters, setDraftFilters] = useState<ReportFilters>(initialFilters);
   const [query, setQuery] = useState('');
@@ -80,7 +83,7 @@ export default function ReportsScreen() {
     const matchesBuilding = filters.building === 'all' || report.location.includes(filters.building);
     const matchesFloor = filters.floor === 'all' || report.location.includes(filters.floor);
     const matchesPlace = filters.place === 'all' || report.location.includes(filters.place);
-    const matchesDate = isWithinDateRange(report.date, filters.dateRange);
+    const matchesDate = isWithinDateRange(report.createdAt, filters.dateRange);
     const value = `${report.itemName} ${report.itemType} ${report.color} ${report.location}`.toLowerCase();
     return matchesType && matchesCategory && matchesBuilding && matchesFloor && matchesPlace && matchesDate && value.includes(query.trim().toLowerCase());
   });
@@ -233,20 +236,23 @@ export default function ReportsScreen() {
             <EntranceView motionKey={`${filters.type}-${filters.category}-${query}`}>
               <View style={styles.emptyState}>
                 <View style={styles.emptyIcon}><Text style={styles.emptyGlyph}>⌕</Text></View>
-                <Text style={styles.emptyTitle}>조건에 맞는 신고가 없어요</Text>
-                <Text style={styles.emptyBody}>검색어를 바꾸거나 필터 조건을 줄여보세요.</Text>
-                <Pressable onPress={resetFilters} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
-                  <Text style={styles.emptyActionText}>전체 신고 보기</Text>
-                </Pressable>
+                <Text style={styles.emptyTitle}>{loading ? '신고를 불러오는 중이에요' : loadError ? '신고를 불러오지 못했어요' : '조건에 맞는 신고가 없어요'}</Text>
+                <Text style={styles.emptyBody}>{loadError ?? (loading ? '잠시만 기다려 주세요.' : '검색어를 바꾸거나 필터 조건을 줄여보세요.')}</Text>
+                {loadError ? (
+                  <Pressable onPress={() => { void refreshReports(); }} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
+                    <Text style={styles.emptyActionText}>다시 불러오기</Text>
+                  </Pressable>
+                ) : !loading && visibleReports.length === 0 ? (
+                  <Pressable onPress={resetFilters} style={({ pressed }) => [styles.emptyAction, pressed && styles.pressed]}>
+                    <Text style={styles.emptyActionText}>전체 신고 보기</Text>
+                  </Pressable>
+                ) : null}
               </View>
             </EntranceView>
           ) : null}
         </View>
 
-        <View style={styles.demoNotice}>
-          <Text style={styles.demoIcon}>i</Text>
-          <Text style={styles.demoText}>현재 신고 목록은 화면 확인용 예시 데이터예요.</Text>
-        </View>
+        {loadError ? <Pressable onPress={() => { void refreshReports(); }} style={styles.demoNotice}><Text style={styles.demoText}>목록을 다시 불러오기 ↻</Text></Pressable> : null}
       </ScrollView>
 
       <ReportFilterSheet
