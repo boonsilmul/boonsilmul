@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useLocalSearchParams, router, useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMockReports } from '../../../components/MockReportProvider';
@@ -11,6 +11,7 @@ export default function ReportDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { reports, myReportIds, matchesFor, markReturned, loading, loadError, refreshReports } = useMockReports();
   const [isCompleting, setIsCompleting] = useState(false);
+  const [isConfirmVisible, setIsConfirmVisible] = useState(false);
   const [selectedPhotoUri, setSelectedPhotoUri] = useState<string | null>(null);
   const [completionError, setCompletionError] = useState('');
   useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
@@ -32,6 +33,7 @@ export default function ReportDetailScreen() {
 
   const candidates = matchesFor(report.id);
   const completeReport = async () => {
+    setIsConfirmVisible(false);
     setIsCompleting(true);
     setCompletionError('');
     try {
@@ -44,10 +46,7 @@ export default function ReportDetailScreen() {
   };
   const confirmReturned = () => {
     if (isCompleting) return;
-    Alert.alert('반환 완료로 바꿀까요?', '완료 처리하면 열린 후보 목록에서 제외돼요.', [
-      { text: '취소', style: 'cancel' },
-      { text: '완료 처리', onPress: () => { void completeReport(); } },
-    ]);
+    setIsConfirmVisible(true);
   };
 
   return (
@@ -142,6 +141,43 @@ export default function ReportDetailScreen() {
         <View style={{ height: 16 }} />
       </ScrollView>
 
+      <Modal
+        visible={isConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsConfirmVisible(false)}
+      >
+        <View style={styles.confirmOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="확인창 닫기"
+            onPress={() => setIsConfirmVisible(false)}
+            style={styles.confirmBackdrop}
+          />
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>반환 완료로 바꿀까요?</Text>
+            <Text style={styles.confirmDescription}>완료 처리하면 열린 후보 목록에서 제외돼요.</Text>
+            <View style={styles.confirmActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setIsConfirmVisible(false)}
+                style={({ pressed }) => [styles.confirmCancelButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.confirmCancelText}>취소</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={isCompleting}
+                onPress={() => { void completeReport(); }}
+                style={({ pressed }) => [styles.confirmActionButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.confirmActionText}>완료 처리</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {report.status === 'open' && myReportIds.includes(report.id) ? (
         <View style={styles.bottomBar}>
           {completionError ? <Text style={styles.completionError}>{completionError}</Text> : null}
@@ -220,6 +256,16 @@ const styles = StyleSheet.create({
   doneNote: { alignItems: 'center', backgroundColor: colors.limeSoft, borderRadius: 15, flexDirection: 'row', gap: 8, padding: 13 },
   doneCheck: { color: colors.forest, fontSize: 16, fontWeight: '700' },
   doneText: { color: colors.forest, flex: 1, fontSize: 11, fontWeight: '700', lineHeight: 15 },
+  confirmOverlay: { alignItems: 'center', flex: 1, justifyContent: 'center', padding: 24 },
+  confirmBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: '#1E2D2280' },
+  confirmCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 20, borderWidth: 1, maxWidth: 360, padding: 20, width: '100%' },
+  confirmTitle: { color: colors.ink, fontSize: 17, fontWeight: '700' },
+  confirmDescription: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 8 },
+  confirmActions: { flexDirection: 'row', gap: 9, justifyContent: 'flex-end', marginTop: 20 },
+  confirmCancelButton: { alignItems: 'center', backgroundColor: colors.paper, borderColor: colors.line, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 42, paddingHorizontal: 17 },
+  confirmCancelText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
+  confirmActionButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 12, justifyContent: 'center', minHeight: 42, paddingHorizontal: 17 },
+  confirmActionText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
   completeButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 50, justifyContent: 'center' },
   completing: { opacity: 0.7 },
