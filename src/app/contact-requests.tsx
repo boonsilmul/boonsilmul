@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
@@ -18,7 +18,8 @@ export default function ContactRequestsScreen() {
   const { reports, contactRequests, requestLoading, requestError, refreshReports, refreshContactRequests, respondToContactRequest } = useMockReports();
   const [handoffInputs, setHandoffInputs] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [busyRequestId, setBusyRequestId] = useState<string | null>(null);
+  const [busyDecision, setBusyDecision] = useState<Extract<ContactRequestStatus, 'accepted' | 'rejected'> | null>(null);
   useFocusEffect(useCallback(() => {
     void refreshReports();
     void refreshContactRequests();
@@ -27,22 +28,36 @@ export default function ContactRequestsScreen() {
   const sent = contactRequests.filter((request) => request.direction === 'sent');
 
   const respond = async (request: ContactRequest, decision: Extract<ContactRequestStatus, 'accepted' | 'rejected'>) => {
-    if (respondingId) return;
-    const handoffLocation = handoffInputs[request.id]?.trim() ?? '';
+    if (busyRequestId) return;
     if (decision === 'accepted') {
+      const handoffLocation = handoffInputs[request.id]?.trim() ?? '';
       if (handoffLocation.length < 3) {
         setErrors((current) => ({ ...current, [request.id]: '상대와 만날 장소를 3자 이상 입력해 주세요.' }));
         return;
       }
-    }
-    setRespondingId(request.id);
-    try {
-      await respondToContactRequest(request.id, decision, handoffLocation);
-      setErrors((current) => ({ ...current, [request.id]: '' }));
-    } catch (cause) {
-      setErrors((current) => ({ ...current, [request.id]: cause instanceof Error ? cause.message : '답변을 저장하지 못했습니다.' }));
-    } finally {
-      setRespondingId(null);
+      setBusyRequestId(request.id);
+      setBusyDecision(decision);
+      try {
+        await respondToContactRequest(request.id, decision, handoffLocation);
+        setErrors((current) => ({ ...current, [request.id]: '' }));
+      } catch {
+        setErrors((current) => ({ ...current, [request.id]: '응답을 저장하지 못했어요. 다시 시도해 주세요.' }));
+      } finally {
+        setBusyRequestId(null);
+        setBusyDecision(null);
+      }
+    } else {
+      setBusyRequestId(request.id);
+      setBusyDecision(decision);
+      try {
+        await respondToContactRequest(request.id, decision);
+        setErrors((current) => ({ ...current, [request.id]: '' }));
+      } catch {
+        setErrors((current) => ({ ...current, [request.id]: '응답을 저장하지 못했어요. 다시 시도해 주세요.' }));
+      } finally {
+        setBusyRequestId(null);
+        setBusyDecision(null);
+      }
     }
   };
 
@@ -101,14 +116,14 @@ export default function ContactRequestsScreen() {
             />
             {errors[request.id] ? <Text style={styles.errorText}>{errors[request.id]}</Text> : null}
             <View style={styles.responseActions}>
-              <Pressable onPress={() => { void respond(request, 'rejected'); }} disabled={respondingId !== null} style={({ pressed }) => [styles.rejectButton, pressed && styles.pressed]}>
-                <Text style={styles.rejectText}>거절</Text>
+              <Pressable disabled={busyRequestId !== null} onPress={() => respond(request, 'rejected')} style={({ pressed }) => [styles.rejectButton, busyRequestId !== null && styles.responseBusy, pressed && styles.pressed]}>
+                {busyRequestId === request.id && busyDecision === 'rejected' ? <><ActivityIndicator color={colors.coral} size="small" /><Text style={styles.rejectText}>저장 중</Text></> : <Text style={styles.rejectText}>거절</Text>}
               </Pressable>
-              <Pressable onPress={() => { void respond(request, 'accepted'); }} disabled={respondingId !== null} style={({ pressed }) => [styles.acceptButton, pressed && styles.pressed]}>
-                <Text style={styles.acceptText}>{respondingId === request.id ? '저장 중...' : '수락하고 장소 전달'}</Text>
+              <Pressable disabled={busyRequestId !== null} onPress={() => respond(request, 'accepted')} style={({ pressed }) => [styles.acceptButton, busyRequestId !== null && styles.responseBusy, pressed && styles.pressed]}>
+                {busyRequestId === request.id && busyDecision === 'accepted' ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.acceptText}>저장 중</Text></> : <Text style={styles.acceptText}>수락하고 장소 전달</Text>}
               </Pressable>
             </View>
-            <Text style={styles.privateHint}>전달 장소는 요청자와 신고 작성자에게만 보여요.</Text>
+            <Text style={styles.privateHint}>요청자와 신고 작성자만 전달 장소를 확인할 수 있어요.</Text>
           </View>
         ) : request.status === 'accepted' ? (
           <View style={styles.handoffCard}>
@@ -122,6 +137,7 @@ export default function ContactRequestsScreen() {
           <View style={styles.pendingNote}><Text style={styles.pendingText}>요청을 보냈어요. 신고 작성자의 답변을 기다리는 중입니다.</Text></View>
         )}
 
+        {request.demo ? <Text style={styles.demoTag}>화면 확인용 예시 요청</Text> : null}
       </View>
     );
   };
@@ -142,7 +158,7 @@ export default function ContactRequestsScreen() {
 
         <Pressable onPress={requestError ? () => { void refreshContactRequests(); } : undefined} style={styles.demoNotice}>
           <Text style={styles.noticeIcon}>i</Text>
-          <Text style={styles.noticeText}>{requestError ? `${requestError} · 다시 불러오기` : '요청 내용과 전달 장소는 두 당사자에게만 보여요.'}</Text>
+          <Text style={styles.noticeText}>{requestError ?? '요청 내용과 전달 장소는 두 당사자에게만 보여요.'}</Text>
         </Pressable>
 
         <View style={styles.sectionHeader}>
@@ -151,7 +167,7 @@ export default function ContactRequestsScreen() {
         </View>
         <View style={styles.requestList}>
           {received.map(renderRequest)}
-          {received.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '받은 요청이 없어요'} body="습득 신고에 도착한 연락 요청이 여기에 표시돼요." /> : null}
+          {received.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '받은 요청이 없어요'} body={requestError ?? '습득 신고에 도착한 연락 요청이 여기에 표시돼요.'} /> : null}
         </View>
 
         <View style={styles.sectionHeader}>
@@ -160,7 +176,7 @@ export default function ContactRequestsScreen() {
         </View>
         <View style={styles.requestList}>
           {sent.map(renderRequest)}
-          {sent.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '보낸 요청이 없어요'} body="매칭 후보에서 연락 요청을 보내면 여기에 표시돼요." /> : null}
+          {sent.length === 0 ? <EmptyNotice title={requestLoading ? '요청을 불러오는 중이에요' : requestError ? '요청을 불러오지 못했어요' : '보낸 요청이 없어요'} body={requestError ?? '매칭 후보에서 연락 요청을 보내면 여기에 표시돼요.'} /> : null}
         </View>
         <View style={styles.bottomSpace} />
       </ScrollView>
@@ -233,6 +249,7 @@ const styles = StyleSheet.create({
   rejectButton: { alignItems: 'center', backgroundColor: colors.coralSoft, borderRadius: 12, justifyContent: 'center', minHeight: 43, paddingHorizontal: 16 },
   rejectText: { color: colors.coral, fontSize: 12, fontWeight: '700' },
   acceptButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 12, flex: 1, justifyContent: 'center', minHeight: 43, paddingHorizontal: 12 },
+  responseBusy: { opacity: 0.65 },
   acceptText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   privateHint: { color: colors.faint, fontSize: 10, lineHeight: 14, marginTop: 8 },
   handoffCard: { backgroundColor: colors.limeSoft, borderRadius: 12, marginTop: 12, padding: 12 },

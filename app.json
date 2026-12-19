@@ -2,6 +2,7 @@
   "expo": {
     "name": "중부 FIND",
     "slug": "joongbu-find",
+    "owner": "wjd0419",
     "version": "1.0.0",
     "scheme": "joongbufind",
     "orientation": "portrait",
@@ -11,8 +12,9 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.boonsilmul.joongbufind",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F7F3EB",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -40,6 +42,11 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "075d29b6-d87f-434f-90e9-6053635b191b"
+      }
     }
   }
 }

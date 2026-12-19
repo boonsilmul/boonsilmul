@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { colors, radius } from './theme';
 import type { Report } from './reportTypes';
@@ -13,6 +13,36 @@ export const itemEmoji: Record<string, string> = {
   가방: '🎒',
   기타: '📦',
 };
+
+export function LoadingState({ message = '불러오는 중이에요' }: { message?: string }) {
+  return (
+    <View accessibilityRole="progressbar" style={styles.asyncStateCard}>
+      <ActivityIndicator color={colors.forest} size="small" />
+      <Text style={styles.asyncStateText}>{message}</Text>
+    </View>
+  );
+}
+
+export function ErrorState({
+  title = '내용을 불러오지 못했어요',
+  description = '잠시 후 다시 시도해 주세요.',
+  onRetry,
+}: {
+  title?: string;
+  description?: string;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={styles.asyncStateCard}>
+      <View style={styles.asyncErrorIcon}><Text style={styles.asyncErrorGlyph}>!</Text></View>
+      <Text style={styles.asyncErrorTitle}>{title}</Text>
+      <Text style={styles.asyncErrorDescription}>{description}</Text>
+      <Pressable onPress={onRetry} style={({ pressed }) => [styles.asyncRetryButton, pressed && styles.pressed]}>
+        <Text style={styles.asyncRetryText}>다시 시도</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export function ReportTypeBadge({ type }: { type: Report['type'] }) {
   const isLost = type === 'lost';
@@ -219,4 +249,12 @@ const styles = StyleSheet.create({
   buttonIcon: { color: colors.lime, fontSize: 17, fontWeight: '700' },
   disabledButton: { backgroundColor: '#B7C1BA' },
   pressed: { opacity: 0.86, transform: [{ scale: 0.99 }] },
+  asyncStateCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 18, borderWidth: 1, justifyContent: 'center', minHeight: 142, padding: 20 },
+  asyncStateText: { color: colors.muted, fontSize: 12, marginTop: 10 },
+  asyncErrorIcon: { alignItems: 'center', backgroundColor: colors.coralSoft, borderRadius: 14, height: 36, justifyContent: 'center', width: 36 },
+  asyncErrorGlyph: { color: colors.coral, fontSize: 18, fontWeight: '800' },
+  asyncErrorTitle: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 11 },
+  asyncErrorDescription: { color: colors.muted, fontSize: 11, lineHeight: 16, marginTop: 5, textAlign: 'center' },
+  asyncRetryButton: { backgroundColor: colors.limeSoft, borderRadius: 11, marginTop: 13, paddingHorizontal: 14, paddingVertical: 9 },
+  asyncRetryText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
 });

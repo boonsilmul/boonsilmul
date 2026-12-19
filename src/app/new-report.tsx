@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Animated, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text, appFontFamily } from '../../components/AppText';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,24 +11,6 @@ import type { ReportType } from '../../components/reportTypes';
 const itemTypes = ['전자기기', '이어폰', '지갑', '카드', '우산', '가방', '기타'];
 const buildings = ['인농관', '세종관'];
 const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7층', '층 모름'];
-const generalPlaces = ['흡연장', '강의실', '복도', '화장실', '계단/엘리베이터', '기타'];
-const campusFacilities: Record<string, Record<string, string[]>> = {
-  인농관: { '4층': ['카페테리아'] },
-  세종관: {
-    '1층': ['도서관'],
-    '2층': ['도서관'],
-    '3층': ['카페테리아', '학식식당', '편의점'],
-  },
-};
-
-function getSpecificPlaces(building: string, floor: string) {
-  if (!building || !floor) return [];
-  const buildingFacilities = campusFacilities[building] ?? {};
-  const facilityNames = floor === '층 모름'
-    ? Object.values(buildingFacilities).flat()
-    : buildingFacilities[floor] ?? [];
-  return [...new Set([...facilityNames, ...generalPlaces])];
-}
 
 function today() {
   const date = new Date();
@@ -45,17 +27,18 @@ export default function NewReportScreen() {
   const [color, setColor] = useState('');
   const [building, setBuilding] = useState('');
   const [floor, setFloor] = useState('');
-  const [specificPlace, setSpecificPlace] = useState('');
-  const [customPlace, setCustomPlace] = useState('');
   const [locationDetail, setLocationDetail] = useState('');
   const [date, setDate] = useState(today());
   const [description, setDescription] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const availablePlaces = getSpecificPlaces(building, floor);
-
+  const [photoError, setPhotoError] = useState('');
+  const [isPickingPhoto, setIsPickingPhoto] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const choosePhoto = async () => {
+    if (isPickingPhoto || isSubmitting) return;
+    setPhotoError('');
+    setIsPickingPhoto(true);
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -65,21 +48,22 @@ export default function NewReportScreen() {
       });
       if (!result.canceled) setPhotoUri(result.assets[0]?.uri ?? null);
     } catch {
-      Alert.alert('사진을 불러오지 못했어요', '잠시 후 다시 시도해 주세요.');
+      setPhotoError('사진을 불러오지 못했어요. 권한을 확인하고 다시 시도해 주세요.');
+    } finally {
+      setIsPickingPhoto(false);
     }
   };
 
   const submit = async () => {
-    if (submitting) return;
-    const finalPlace = specificPlace === '기타' ? customPlace.trim() : specificPlace;
-    const finalLocation = [building, floor, finalPlace, locationDetail.trim()].filter(Boolean).join(' · ');
-    if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !finalPlace || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    if (isSubmitting || isPickingPhoto) return;
+    const finalLocation = [building, floor, locationDetail.trim()].filter(Boolean).join(' · ');
+    if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !locationDetail.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
       setError('종류, 물건 이름, 색상, 장소와 날짜를 확인해 주세요.');
       return;
     }
     setError('');
     Keyboard.dismiss();
-    setSubmitting(true);
+    setIsSubmitting(true);
     try {
       await addReport({
         type,
@@ -91,13 +75,11 @@ export default function NewReportScreen() {
         photoUri,
         description: description.trim(),
       });
-      Alert.alert('신고를 등록했어요', '내 신고에서 작성한 내용을 확인할 수 있어요.', [
-        { text: '확인', onPress: () => router.replace('/(tabs)/my-reports') },
-      ]);
-    } catch (cause) {
-      Alert.alert('신고를 등록하지 못했어요', cause instanceof Error ? cause.message : '잠시 후 다시 시도해 주세요.');
+      router.replace('/(tabs)/my-reports');
+    } catch {
+      setError('신고를 등록하지 못했어요. 입력 내용을 보존했으니 잠시 후 다시 시도해 주세요.');
     } finally {
-      setSubmitting(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -139,20 +121,15 @@ export default function NewReportScreen() {
           </View>
           <Text style={styles.fieldLabel}>건물 <Text style={styles.asterisk}>*</Text></Text>
           <View style={styles.choiceWrap}>
-            {buildings.map((value) => <Choice key={value} label={value} selected={building === value} onPress={() => { setBuilding(value); setFloor(''); setSpecificPlace(''); setCustomPlace(''); }} />)}
+            {buildings.map((value) => <Choice key={value} label={value} selected={building === value} onPress={() => { setBuilding(value); setFloor(''); setLocationDetail(''); }} />)}
           </View>
           <Text style={styles.fieldLabel}>층 <Text style={styles.asterisk}>*</Text></Text>
           <View style={styles.choiceWrap}>
-            {floors.map((value) => <Choice key={value} label={value} selected={floor === value} onPress={() => { setFloor(value); setSpecificPlace(''); setCustomPlace(''); }} />)}
+            {floors.map((value) => <Choice key={value} label={value} selected={floor === value} onPress={() => { setFloor(value); setLocationDetail(''); }} />)}
           </View>
-          <Text style={styles.fieldLabel}>세부 장소 <Text style={styles.asterisk}>*</Text></Text>
           {building && floor ? (
-            <View style={styles.choiceWrap}>
-              {availablePlaces.map((value) => <Choice key={value} label={value} selected={specificPlace === value} onPress={() => setSpecificPlace(value)} />)}
-            </View>
-          ) : <Text style={styles.locationHint}>건물과 층을 먼저 선택하면 장소를 고를 수 있어요.</Text>}
-          {specificPlace === '기타' ? <Field label="세부 장소 직접 입력" required value={customPlace} onChangeText={setCustomPlace} placeholder="예: 동아리방, 출입구 앞" /> : null}
-          <Field label="상세 위치" value={locationDetail} onChangeText={setLocationDetail} placeholder="선택 · 예: 416호, 엘리베이터 옆" />
+            <Field label="상세 위치" required value={locationDetail} onChangeText={setLocationDetail} placeholder="예: 416호 강의실, 계단 옆, 엘리베이터 앞" />
+          ) : <Text style={styles.locationHint}>건물과 층을 먼저 선택하면 상세 위치를 적을 수 있어요.</Text>}
           <Field label="날짜" required value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" helper="예: 2026-12-19" />
 
           <View style={styles.sectionIntroPhoto}>
@@ -160,7 +137,7 @@ export default function NewReportScreen() {
             <Text style={styles.optional}>선택</Text>
           </View>
           <Text style={styles.fieldLabel}>사진</Text>
-          <Pressable onPress={choosePhoto} style={({ pressed }) => [styles.photoBox, pressed && styles.pressed]}>
+          <Pressable onPress={choosePhoto} disabled={isPickingPhoto || isSubmitting} style={({ pressed }) => [styles.photoBox, (isPickingPhoto || isSubmitting) && styles.photoBoxBusy, pressed && styles.pressed]}>
             {photoUri ? (
               <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
             ) : (
@@ -170,8 +147,11 @@ export default function NewReportScreen() {
                 <Text style={styles.photoHelp}>후보를 알아보기 쉽도록 물건 사진을 올려주세요</Text>
               </>
             )}
-            <View style={styles.photoAction}><Text style={styles.photoActionText}>{photoUri ? '사진 변경' : '사진 선택'}</Text></View>
+            <View style={styles.photoAction}>
+              {isPickingPhoto ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.photoActionText}>{photoUri ? '사진 변경' : '사진 선택'}</Text>}
+            </View>
           </Pressable>
+          {photoError ? <Text style={styles.errorText}>{photoError}</Text> : null}
           <Text style={styles.fieldLabel}>추가 설명</Text>
           <TextInput
             value={description}
@@ -187,8 +167,8 @@ export default function NewReportScreen() {
         </ScrollView>
 
         <View style={styles.bottomBar}>
-          <Pressable onPress={() => { void submit(); }} disabled={submitting} style={({ pressed }) => [styles.submitButton, submitting && { opacity: 0.6 }, pressed && styles.pressed]}>
-            <Text style={styles.submitText}>{submitting ? '등록 중...' : '신고 등록하기'}</Text><Text style={styles.submitArrow}>↗</Text>
+          <Pressable onPress={submit} disabled={isSubmitting || isPickingPhoto} style={({ pressed }) => [styles.submitButton, (isSubmitting || isPickingPhoto) && styles.submitBusy, pressed && styles.pressed]}>
+            {isSubmitting ? <><ActivityIndicator color="#FFFFFF" size="small" /><Text style={styles.submitText}>등록 중</Text></> : <><Text style={styles.submitText}>신고 등록하기</Text><Text style={styles.submitArrow}>↗</Text></>}
           </Pressable>
           <Text style={styles.bottomHint}>신고 내용은 매칭 후보를 찾는 데 사용돼요.</Text>
         </View>
@@ -289,11 +269,13 @@ const styles = StyleSheet.create({
   photoTitle: { color: colors.ink, fontSize: 14, fontWeight: '600', marginTop: 10 },
   photoHelp: { color: colors.muted, fontSize: 11, marginTop: 5, textAlign: 'center' },
   photoAction: { backgroundColor: colors.forest, borderRadius: 10, marginTop: 12, paddingHorizontal: 14, paddingVertical: 9 },
+  photoBoxBusy: { opacity: 0.7 },
   photoActionText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   photoPreview: { height: 190, width: '100%' },
   errorText: { color: '#B74835', fontSize: 11, fontWeight: '700', marginTop: 4 },
   bottomBar: { backgroundColor: colors.background, borderTopColor: colors.line, borderTopWidth: 1, paddingHorizontal: 20, paddingTop: 11, paddingBottom: 8 },
   submitButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 16, flexDirection: 'row', height: 52, justifyContent: 'center' },
+  submitBusy: { opacity: 0.7 },
   submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   submitArrow: { color: colors.lime, fontSize: 16, fontWeight: '700', marginLeft: 9 },
   bottomHint: { color: colors.muted, fontSize: 11, marginTop: 8, textAlign: 'center' },
