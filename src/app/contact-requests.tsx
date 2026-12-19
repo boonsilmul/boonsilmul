@@ -71,9 +71,9 @@ export default function ContactRequestsScreen() {
       <View key={request.id} style={styles.requestCard}>
         <View style={styles.cardTop}>
           <View style={styles.personRow}>
-            <View style={styles.personAvatar}><Text style={styles.avatarText}>{isReceived ? '분' : '습'}</Text></View>
+            <View style={styles.personAvatar}><Text style={styles.avatarText}>{otherReport?.type === 'lost' ? '분' : otherReport?.type === 'found' ? '습' : '상'}</Text></View>
             <View style={styles.personCopy}>
-              <Text style={styles.personLabel}>{request.counterpartLabel}</Text>
+              <Text style={styles.personLabel}>{otherReport?.type === 'lost' ? '분실 신고자' : otherReport?.type === 'found' ? '습득 신고자' : request.counterpartLabel}</Text>
               <Text style={styles.dateLabel}>{source ? formatDate(source.date) : '날짜 확인 필요'} 요청</Text>
             </View>
           </View>
@@ -167,7 +167,7 @@ export default function ContactRequestsScreen() {
         <View style={styles.requestList}>
           {received.map(renderRequest)}
           {received.length === 0 && requestLoading ? <LoadingState message="받은 요청을 불러오는 중이에요" /> : null}
-          {received.length === 0 && !requestLoading && !requestError ? <EmptyNotice title="받은 요청이 없어요" body="습득 신고에 도착한 연락 요청이 여기에 표시돼요." /> : null}
+          {received.length === 0 && !requestLoading && !requestError ? <EmptyNotice title="받은 요청이 없어요" body="내 신고에 도착한 연락 요청이 여기에 표시돼요." /> : null}
         </View>
 
         <View style={styles.sectionHeader}>

@@ -7,7 +7,7 @@ import { useMockReports } from '../../components/MockReportProvider';
 import { ItemVisual, ReportTypeBadge } from '../../components/ui';
 import { colors } from '../../components/theme';
 
-const suggestedMessage = '안녕하세요. 제가 잃어버린 물건과 비슷해 보여 연락드려요. 특징을 확인할 수 있을까요?';
+const suggestedMessage = '안녕하세요. 제 신고와 비슷해 보여 연락드려요. 물건의 특징을 확인할 수 있을까요?';
 
 export default function ContactRequestScreen() {
   const { sourceReportId, candidateReportId } = useLocalSearchParams<{ sourceReportId: string; candidateReportId: string }>();
@@ -27,8 +27,8 @@ export default function ContactRequestScreen() {
     && request.candidateReportId === candidateReportId
     && request.status !== 'rejected',
   );
-  const canSend = Boolean(source && source.type === 'lost' && myReportIds.includes(source.id)
-    && candidate && candidate.type === 'found' && !myReportIds.includes(candidate.id));
+  const canSend = Boolean(source && source.status === 'open' && myReportIds.includes(source.id)
+    && candidate && candidate.status === 'open' && candidate.type !== source.type && !myReportIds.includes(candidate.id));
 
   const sendRequest = async () => {
     if (isSending) return;
@@ -73,13 +73,13 @@ export default function ContactRequestScreen() {
           {source && candidate ? (
             <View style={styles.matchSummary}>
               <View style={styles.itemColumn}>
-                <Text style={styles.itemLabel}>내 분실 신고</Text>
+                <Text style={styles.itemLabel}>내 {source.type === 'lost' ? '분실' : '습득'} 신고</Text>
                 <ItemVisual report={source} size="compact" />
                 <Text style={styles.itemName} numberOfLines={1}>{source.itemName}</Text>
               </View>
               <View style={styles.linkMark}><Text style={styles.linkGlyph}>↔</Text></View>
               <View style={styles.itemColumn}>
-                <View style={styles.foundLabel}><Text style={styles.itemLabel}>습득 신고</Text><ReportTypeBadge type="found" /></View>
+                <View style={styles.foundLabel}><Text style={styles.itemLabel}>{candidate.type === 'lost' ? '분실' : '습득'} 신고</Text><ReportTypeBadge type={candidate.type} /></View>
                 <ItemVisual report={candidate} size="compact" />
                 <Text style={styles.itemName} numberOfLines={1}>{candidate.itemName}</Text>
               </View>
@@ -109,7 +109,7 @@ export default function ContactRequestScreen() {
               <TextInput
                 value={message}
                 onChangeText={(value) => { setMessage(value.slice(0, 160)); setError(''); }}
-                placeholder="분실한 물건의 특징을 간단히 적어주세요."
+                placeholder="물건의 특징을 간단히 적어주세요."
                 placeholderTextColor={colors.faint}
                 multiline
                 maxLength={160}

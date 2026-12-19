@@ -13,7 +13,7 @@ export default function MatchesScreen() {
     void refreshReports();
     void refreshContactRequests();
   }, [refreshReports, refreshContactRequests]));
-  const shownMatches = matches.filter((match) => reports.find((report) => report.id === match.reportId)?.type === 'lost');
+  const shownMatches = matches;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -45,12 +45,12 @@ export default function MatchesScreen() {
               <EntranceView key={`${match.reportId}-${match.candidateReportId}`} delay={Math.min(index * 70, 210)} motionKey={shownMatches.length}>
               <View style={styles.matchCard}>
                 <View style={styles.matchCardTop}>
-                  <View style={styles.sourceLabel}><View style={styles.sourceDot} /><Text style={styles.sourceLabelText}>내 분실 신고와 비슷해요</Text></View>
+                  <View style={styles.sourceLabel}><View style={styles.sourceDot} /><Text style={styles.sourceLabelText}>내 {source.type === 'lost' ? '분실' : '습득'} 신고와 비슷해요</Text></View>
                   <ScoreBadge score={match.score} />
                 </View>
                 <View style={styles.pairRow}>
                   <View style={styles.pairItem}>
-                    <Text style={styles.pairLabel}>분실 신고</Text>
+                    <Text style={styles.pairLabel}>내 {source.type === 'lost' ? '분실' : '습득'} 신고</Text>
                     <ItemVisual report={source} size="compact" />
                     <Text style={styles.pairName} numberOfLines={1}>{source.itemName}</Text>
                     <Text style={styles.pairMeta} numberOfLines={1}>{source.color} · {source.location}</Text>
@@ -61,7 +61,7 @@ export default function MatchesScreen() {
                     <View style={styles.connectionLine} />
                   </View>
                   <View style={styles.pairItem}>
-                    <View style={styles.foundTypeRow}><Text style={styles.pairLabel}>습득 신고</Text><ReportTypeBadge type="found" /></View>
+                    <View style={styles.foundTypeRow}><Text style={styles.pairLabel}>{candidate.type === 'lost' ? '분실' : '습득'} 신고</Text><ReportTypeBadge type={candidate.type} /></View>
                     <ItemVisual report={candidate} size="compact" />
                     <Text style={styles.pairName} numberOfLines={1}>{candidate.itemName}</Text>
                     <Text style={styles.pairMeta} numberOfLines={1}>{candidate.color} · {candidate.location}</Text>
@@ -106,7 +106,7 @@ export default function MatchesScreen() {
             <View style={styles.emptyCard}>
               <Text style={styles.emptySpark}>✦</Text>
               <Text style={styles.emptyTitle}>아직 매칭 후보가 없어요</Text>
-              <Text style={styles.emptyBody}>내 분실 신고와 비슷한 습득 신고가 등록되면 여기에 표시돼요.</Text>
+              <Text style={styles.emptyBody}>내 신고와 비슷한 반대 유형의 신고가 등록되면 여기에 표시돼요.</Text>
             </View>
           ) : null}
         </View>

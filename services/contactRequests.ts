@@ -28,7 +28,7 @@ function toContactRequest(row: ContactRequestRow, userId: string): ContactReques
     sourceReportId: row.source_report_id,
     candidateReportId: row.candidate_report_id,
     direction: sent ? 'sent' : 'received',
-    counterpartLabel: sent ? '습득 신고자' : '분실 신고자',
+    counterpartLabel: '상대 신고자',
     message: row.message,
     status: row.status,
     handoffLocation: row.handoff_location,
@@ -59,11 +59,11 @@ export async function createContactRequest(input: NewContactRequestInput): Promi
   const reports = reportData as ReportOwnerRow[];
   const source = reports.find((report) => report.id === input.sourceReportId);
   const candidate = reports.find((report) => report.id === input.candidateReportId);
-  if (!source || source.owner_id !== user.id || source.type !== 'lost' || source.status !== 'open') {
-    throw new Error('본인의 진행 중인 분실 신고에서만 연락을 요청할 수 있습니다.');
+  if (!source || source.owner_id !== user.id || source.status !== 'open') {
+    throw new Error('본인의 진행 중인 신고에서만 연락을 요청할 수 있습니다.');
   }
-  if (!candidate || candidate.type !== 'found' || candidate.status !== 'open' || candidate.owner_id === user.id) {
-    throw new Error('다른 사용자의 진행 중인 습득 신고를 선택해 주세요.');
+  if (!candidate || candidate.type === source.type || candidate.status !== 'open' || candidate.owner_id === user.id) {
+    throw new Error('다른 사용자의 반대 유형 신고를 선택해 주세요.');
   }
 
   const { data, error } = await supabase.from('contact_requests').insert({
