@@ -1,6 +1,6 @@
 import type { NewReportInput, Report, ReportStatus, ReportType } from '../components/reportTypes';
 import { getSupabaseClient } from '../lib/supabase';
-import { ensureAnonymousUser } from './auth';
+import { requireAuthenticatedUser } from './auth';
 
 const PHOTO_BUCKET = 'report-photos';
 const PHOTO_MAX_BYTES = 6 * 1024 * 1024;
@@ -48,7 +48,7 @@ async function toReport(row: ReportRow): Promise<Report> {
 }
 
 async function fetchReports(ownerId?: string): Promise<Report[]> {
-  await ensureAnonymousUser();
+  await requireAuthenticatedUser();
   const supabase = getSupabaseClient();
   let query = supabase.from('reports').select('*').order('created_at', { ascending: false });
   if (ownerId) query = query.eq('owner_id', ownerId);
@@ -62,7 +62,7 @@ export async function getReports(): Promise<Report[]> {
 }
 
 export async function getMyReports(): Promise<Report[]> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   return fetchReports(user.id);
 }
 
@@ -77,7 +77,7 @@ function photoFormat(uri: string): { extension: string; contentType: string } {
 }
 
 export async function registerReport(input: NewReportInput): Promise<Report> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   const supabase = getSupabaseClient();
   const uploadedPhotoPaths: string[] = [];
   let reportRow: ReportRow;
@@ -126,7 +126,7 @@ export async function registerReport(input: NewReportInput): Promise<Report> {
 }
 
 export async function completeReport(reportId: string): Promise<void> {
-  const user = await ensureAnonymousUser();
+  const user = await requireAuthenticatedUser();
   const { data, error } = await getSupabaseClient().from('reports')
     .update({ status: 'returned' })
     .eq('id', reportId)

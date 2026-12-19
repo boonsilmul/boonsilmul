@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../../components/AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,8 +7,13 @@ import { Mascot } from '../../../components/Mascot';
 import { ErrorState, InlineErrorNotice, LoadingState, ReportCard } from '../../../components/ui';
 import { useMockReports } from '../../../components/MockReportProvider';
 import { colors, radius } from '../../../components/theme';
+import { useAuth } from '../../../components/AuthProvider';
+import { getAuthErrorMessage, signOut } from '../../../services/auth';
 
 export default function MyReportsScreen() {
+  const { session } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const { reports, myReportIds, matches, contactRequests, loading, loadError, requestError, refreshReports, refreshContactRequests } = useMockReports();
   useFocusEffect(useCallback(() => {
     void refreshReports();
@@ -18,6 +23,19 @@ export default function MyReportsScreen() {
   const openCount = mine.filter((report) => report.status === 'open').length;
   const returnedCount = mine.length - openCount;
   const pendingRequests = contactRequests.filter((request) => request.direction === 'received' && request.status === 'pending').length;
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutError(getAuthErrorMessage(error));
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
@@ -36,6 +54,17 @@ export default function MyReportsScreen() {
             <Pressable style={styles.addButton} onPress={() => router.push('/new-report')}><Text style={styles.addGlyph}>＋</Text></Pressable>
           </View>
         </View>
+
+        <View style={styles.accountCard}>
+          <View style={styles.accountCopy}>
+            <Text style={styles.accountLabel}>Google 계정</Text>
+            <Text numberOfLines={1} style={styles.accountEmail}>{session?.user.email}</Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: signingOut, busy: signingOut }} disabled={signingOut} onPress={() => { void handleSignOut(); }} style={styles.signOutButton}>
+            <Text style={styles.signOutText}>{signingOut ? '로그아웃 중' : '로그아웃'}</Text>
+          </Pressable>
+        </View>
+        {signOutError ? <Text accessibilityRole="alert" style={styles.signOutError}>{signOutError}</Text> : null}
 
         <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
@@ -77,15 +106,15 @@ export default function MyReportsScreen() {
         ) : (
           <View style={styles.emptyCard}>
             <Mascot variant="happy" width={86} height={90} style={styles.emptyMascot} />
-            <Text style={styles.emptyTitle}>{loading ? '신고를 불러오는 중이에요' : loadError ? '신고를 불러오지 못했어요' : '등록한 신고가 없어요'}</Text>
-            <Text style={styles.emptyDescription}>{loadError ?? (loading ? '잠시만 기다려 주세요.' : '분실했거나 주운 물건을 등록하면 이곳에서 진행 상황을 볼 수 있어요.')}</Text>
-            {!loading ? <Pressable style={styles.emptyButton} onPress={loadError ? () => { void refreshReports(); } : () => router.push('/new-report')}><Text style={styles.emptyButtonText}>{loadError ? '다시 불러오기' : '첫 신고 등록하기'}</Text><Text style={styles.emptyButtonArrow}>↗</Text></Pressable> : null}
+            <Text style={styles.emptyTitle}>등록한 신고가 없어요</Text>
+            <Text style={styles.emptyDescription}>분실했거나 주운 물건을 등록하면 이곳에서 진행 상황을 볼 수 있어요.</Text>
+            <Pressable style={styles.emptyButton} onPress={() => router.push('/new-report')}><Text style={styles.emptyButtonText}>첫 신고 등록하기</Text><Text style={styles.emptyButtonArrow}>↗</Text></Pressable>
           </View>
         )}
 
         <View style={styles.noteCard}>
           <Text style={styles.noteIcon}>i</Text>
-          <Text style={styles.noteText}>등록한 신고는 앱을 다시 열어도 유지돼요.</Text>
+          <Text style={styles.noteText}>같은 구글 계정으로 로그인하면 등록한 신고를 이어서 확인할 수 있어요.</Text>
         </View>
         <View style={{ height: 22 }} />
       </ScrollView>
@@ -107,6 +136,13 @@ const styles = StyleSheet.create({
   requestBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '700' },
   addButton: { alignItems: 'center', backgroundColor: colors.forest, borderRadius: 15, height: 43, justifyContent: 'center', width: 43 },
   addGlyph: { color: colors.lime, fontSize: 25, lineHeight: 28 },
+  accountCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 16, borderWidth: 1, flexDirection: 'row', gap: 12, marginBottom: 14, padding: 14 },
+  accountCopy: { flex: 1 },
+  accountLabel: { color: colors.muted, fontSize: 10, marginBottom: 5 },
+  accountEmail: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  signOutButton: { alignItems: 'center', borderColor: colors.line, borderRadius: 12, borderWidth: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: 12 },
+  signOutText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
+  signOutError: { color: '#914636', fontSize: 12, lineHeight: 18, marginBottom: 14 },
   summaryCard: { backgroundColor: colors.paper, borderRadius: 19, padding: 18 },
   summaryTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   summaryLabel: { color: colors.muted, fontSize: 12, fontWeight: '500' },
