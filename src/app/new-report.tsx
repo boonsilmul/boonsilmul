@@ -11,24 +11,6 @@ import type { ReportType } from '../../components/reportTypes';
 const itemTypes = ['전자기기', '이어폰', '지갑', '카드', '우산', '가방', '기타'];
 const buildings = ['인농관', '세종관'];
 const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7층', '층 모름'];
-const generalPlaces = ['흡연장', '강의실', '복도', '화장실', '계단/엘리베이터', '기타'];
-const campusFacilities: Record<string, Record<string, string[]>> = {
-  인농관: { '4층': ['카페테리아'] },
-  세종관: {
-    '1층': ['도서관'],
-    '2층': ['도서관'],
-    '3층': ['카페테리아', '학식식당', '편의점'],
-  },
-};
-
-function getSpecificPlaces(building: string, floor: string) {
-  if (!building || !floor) return [];
-  const buildingFacilities = campusFacilities[building] ?? {};
-  const facilityNames = floor === '층 모름'
-    ? Object.values(buildingFacilities).flat()
-    : buildingFacilities[floor] ?? [];
-  return [...new Set([...facilityNames, ...generalPlaces])];
-}
 
 function today() {
   const date = new Date();
@@ -45,8 +27,6 @@ export default function NewReportScreen() {
   const [color, setColor] = useState('');
   const [building, setBuilding] = useState('');
   const [floor, setFloor] = useState('');
-  const [specificPlace, setSpecificPlace] = useState('');
-  const [customPlace, setCustomPlace] = useState('');
   const [locationDetail, setLocationDetail] = useState('');
   const [date, setDate] = useState(today());
   const [description, setDescription] = useState('');
@@ -55,8 +35,6 @@ export default function NewReportScreen() {
   const [photoError, setPhotoError] = useState('');
   const [isPickingPhoto, setIsPickingPhoto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const availablePlaces = getSpecificPlaces(building, floor);
-
   const choosePhoto = async () => {
     if (isPickingPhoto || isSubmitting) return;
     setPhotoError('');
@@ -78,9 +56,8 @@ export default function NewReportScreen() {
 
   const submit = async () => {
     if (isSubmitting || isPickingPhoto) return;
-    const finalPlace = specificPlace === '기타' ? customPlace.trim() : specificPlace;
-    const finalLocation = [building, floor, finalPlace, locationDetail.trim()].filter(Boolean).join(' · ');
-    if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !finalPlace || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+    const finalLocation = [building, floor, locationDetail.trim()].filter(Boolean).join(' · ');
+    if (!itemType || !itemName.trim() || !color.trim() || !building || !floor || !locationDetail.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
       setError('종류, 물건 이름, 색상, 장소와 날짜를 확인해 주세요.');
       return;
     }
@@ -144,20 +121,15 @@ export default function NewReportScreen() {
           </View>
           <Text style={styles.fieldLabel}>건물 <Text style={styles.asterisk}>*</Text></Text>
           <View style={styles.choiceWrap}>
-            {buildings.map((value) => <Choice key={value} label={value} selected={building === value} onPress={() => { setBuilding(value); setFloor(''); setSpecificPlace(''); setCustomPlace(''); }} />)}
+            {buildings.map((value) => <Choice key={value} label={value} selected={building === value} onPress={() => { setBuilding(value); setFloor(''); setLocationDetail(''); }} />)}
           </View>
           <Text style={styles.fieldLabel}>층 <Text style={styles.asterisk}>*</Text></Text>
           <View style={styles.choiceWrap}>
-            {floors.map((value) => <Choice key={value} label={value} selected={floor === value} onPress={() => { setFloor(value); setSpecificPlace(''); setCustomPlace(''); }} />)}
+            {floors.map((value) => <Choice key={value} label={value} selected={floor === value} onPress={() => { setFloor(value); setLocationDetail(''); }} />)}
           </View>
-          <Text style={styles.fieldLabel}>세부 장소 <Text style={styles.asterisk}>*</Text></Text>
           {building && floor ? (
-            <View style={styles.choiceWrap}>
-              {availablePlaces.map((value) => <Choice key={value} label={value} selected={specificPlace === value} onPress={() => setSpecificPlace(value)} />)}
-            </View>
-          ) : <Text style={styles.locationHint}>건물과 층을 먼저 선택하면 장소를 고를 수 있어요.</Text>}
-          {specificPlace === '기타' ? <Field label="세부 장소 직접 입력" required value={customPlace} onChangeText={setCustomPlace} placeholder="예: 동아리방, 출입구 앞" /> : null}
-          <Field label="상세 위치" value={locationDetail} onChangeText={setLocationDetail} placeholder="선택 · 예: 416호, 엘리베이터 옆" />
+            <Field label="상세 위치" required value={locationDetail} onChangeText={setLocationDetail} placeholder="예: 416호 강의실, 계단 옆, 엘리베이터 앞" />
+          ) : <Text style={styles.locationHint}>건물과 층을 먼저 선택하면 상세 위치를 적을 수 있어요.</Text>}
           <Field label="날짜" required value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" helper="예: 2026-12-19" />
 
           <View style={styles.sectionIntroPhoto}>

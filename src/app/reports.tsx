@@ -46,6 +46,22 @@ const dateRanges: { key: DateRange; label: string; caption: string }[] = [
 
 const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7층', '층 모름'];
 const places = ['카페테리아', '도서관', '학식식당', '편의점', '흡연장', '강의실', '복도', '화장실', '계단/엘리베이터', '기타'];
+const knownPlaceKeywords = ['카페테리아', '도서관', '학식식당', '편의점', '흡연장', '강의실', '복도', '화장실', '계단', '엘리베이터'];
+
+function matchesPlace(location: string, place: string): boolean {
+  if (place === 'all') return true;
+
+  // The location string stores building and floor first, followed by free-form details.
+  // Include all remaining segments to support reports created before the input changed.
+  const detail = location.split('·').slice(2).join(' ').trim().toLocaleLowerCase();
+  if (place === '기타') {
+    return !knownPlaceKeywords.some((keyword) => detail.includes(keyword.toLocaleLowerCase()));
+  }
+  if (place === '계단/엘리베이터') {
+    return detail.includes('계단') || detail.includes('엘리베이터');
+  }
+  return detail.includes(place.toLocaleLowerCase());
+}
 
 function isWithinDateRange(createdAt: string, range: DateRange) {
   if (range === 'all') return true;
@@ -82,10 +98,10 @@ export default function ReportsScreen() {
     const matchesCategory = !category || category.itemTypes.length === 0 || category.itemTypes.includes(report.itemType);
     const matchesBuilding = filters.building === 'all' || report.location.includes(filters.building);
     const matchesFloor = filters.floor === 'all' || report.location.includes(filters.floor);
-    const matchesPlace = filters.place === 'all' || report.location.includes(filters.place);
+    const matchesReportPlace = matchesPlace(report.location, filters.place);
     const matchesDate = isWithinDateRange(report.createdAt, filters.dateRange);
     const value = `${report.itemName} ${report.itemType} ${report.color} ${report.location}`.toLowerCase();
-    return matchesType && matchesCategory && matchesBuilding && matchesFloor && matchesPlace && matchesDate && value.includes(query.trim().toLowerCase());
+    return matchesType && matchesCategory && matchesBuilding && matchesFloor && matchesReportPlace && matchesDate && value.includes(query.trim().toLowerCase());
   });
 
   const activeFilterCount = [
