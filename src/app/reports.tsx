@@ -48,12 +48,14 @@ const floors = ['건물 밖', '1층', '2층', '3층', '4층', '5층', '6층', '7
 const places = ['카페테리아', '도서관', '학식식당', '편의점', '흡연장', '강의실', '복도', '화장실', '계단/엘리베이터', '기타'];
 const knownPlaceKeywords = ['카페테리아', '도서관', '학식식당', '편의점', '흡연장', '강의실', '복도', '화장실', '계단', '엘리베이터'];
 
-function matchesPlace(location: string, place: string): boolean {
+function getLocationParts(location: string) {
+  const [building = '', floor = '', ...detail] = location.split('·').map((part) => part.trim());
+  return { building, floor, detail: detail.join(' ').toLocaleLowerCase() };
+}
+
+function matchesPlace(detail: string, place: string): boolean {
   if (place === 'all') return true;
 
-  // The location string stores building and floor first, followed by free-form details.
-  // Include all remaining segments to support reports created before the input changed.
-  const detail = location.split('·').slice(2).join(' ').trim().toLocaleLowerCase();
   if (place === '기타') {
     return !knownPlaceKeywords.some((keyword) => detail.includes(keyword.toLocaleLowerCase()));
   }
@@ -94,11 +96,12 @@ export default function ReportsScreen() {
   );
   const visibleReports = orderedReports.filter((report) => {
     const category = categories.find((item) => item.key === filters.category);
+    const location = getLocationParts(report.location);
     const matchesType = filters.type === 'all' || report.type === filters.type;
     const matchesCategory = !category || category.itemTypes.length === 0 || category.itemTypes.includes(report.itemType);
-    const matchesBuilding = filters.building === 'all' || report.location.includes(filters.building);
-    const matchesFloor = filters.floor === 'all' || report.location.includes(filters.floor);
-    const matchesReportPlace = matchesPlace(report.location, filters.place);
+    const matchesBuilding = filters.building === 'all' || location.building === filters.building;
+    const matchesFloor = filters.floor === 'all' || location.floor === filters.floor;
+    const matchesReportPlace = matchesPlace(location.detail, filters.place);
     const matchesDate = isWithinDateRange(report.createdAt, filters.dateRange);
     const value = `${report.itemName} ${report.itemType} ${report.color} ${report.location}`.toLowerCase();
     return matchesType && matchesCategory && matchesBuilding && matchesFloor && matchesReportPlace && matchesDate && value.includes(query.trim().toLowerCase());

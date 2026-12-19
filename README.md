@@ -94,7 +94,7 @@
 | **A — 앱·배포** | 화면 설계·구현, 사진 선택, 화면 이동, 로딩·오류 표시, 실제 갤럭시 확인, APK 빌드 | 설치 가능한 앱과 시연 화면 |
 | **B — 데이터·매칭** | DB·사진 저장소, 신고 등록·조회·완료 함수, 접근 권한, 매칭 점수·근거, 시연 데이터 | 앱이 호출할 데이터 함수와 매칭 결과 |
 
-**겹치는 작업은 시작할 때 한 번만 맞춘다:** 신고 데이터 항목과 `등록하기 / 후보 가져오기 / 반환 완료하기` 함수의 입력·출력 형식을 확정한다. 이후 A는 가짜 데이터로 화면을, B는 실제 데이터 함수를 따로 만들고 2일 차에 연결한다. 팀장이 B를 맡는 구성을 우선 추천한다.
+**현재 연동 상태:** 신고 등록·조회·반환 완료와 사진 저장, 연락 요청·응답은 Supabase에 연결되어 있다. `components/MockReportProvider.tsx`라는 파일명은 유지됐지만 내부에서 `services/`의 실제 Supabase 함수를 호출한다. 매칭 점수와 근거는 Supabase에서 가져온 신고를 바탕으로 앱의 `services/matching.ts`에서 계산한다.
 
 ## 10. 3일 일정 — 제안
 
@@ -134,6 +134,12 @@ npm run build:android:preview
 
 앱 식별자는 `com.boonsilmul.joongbufind`다. Expo 프로젝트 연결 정보는 `app.json`에 저장되어 있다.
 
-현재 목록, 신고 작성, 사진 선택, 상세 화면, 매칭 후보, 반환 완료 처리는 화면 확인용 임시 상태를 사용한다. 앱을 새로 시작하면 작성한 데모 신고는 초기화된다. 매칭 화면의 점수와 근거도 코드에 넣어둔 예시이며, 화면에서 계산하지 않는다. 연락 요청·받은/보낸 요청 목록·수락/거절·전달 장소도 데모 상태다. 요청 내용을 두 당사자만 볼 수 있도록 하는 권한은 실제 DB 연결 시 적용해야 한다. 첨부된 탐정 캐릭터는 `assets/mascot.png`에 두고 종이색 배경, 점선 테두리, 스티커형 낙서와 함께 사용한다.
+### 현재 Supabase 연동 상태
 
-화면과 임시 데이터는 `src/app/` 및 `components/`에 있다. 장소 입력은 `인농관/세종관 · 층 · 상세 위치`를 조합해 `location` 문자열로 저장한다. 상세 위치에는 강의실, 계단 옆, 엘리베이터 앞처럼 사용자가 직접 설명을 적으며 필수 입력이다. 목록의 장소 필터는 이 설명을 기준으로 분류하며, 알려진 장소 키워드가 없는 입력은 `기타`에서 확인할 수 있다. B 역할의 실제 데이터 함수와 매칭 결과는 별도 `services/`, `supabase/` 영역에 구현한 뒤 `components/MockReportProvider.tsx`의 데모 데이터 공급 부분을 연결 지점으로 교체한다. 연결 계약은 `components/reportTypes.ts`의 `ReportService`에 있다. `registerReport`는 신고 입력을 받아 등록된 신고를 돌려주고, `getCandidates`는 후보 신고와 `score`, `reasons`를 반환하며, `completeReport`는 신고 ID를 받아 완료 처리를 한다. 연락 요청은 `createContactRequest`로 만들고, `getContactRequests`는 로그인 사용자 기준으로 받은/보낸 요청을 돌려주며, `respondToContactRequest`는 수락 또는 거절과 수락 시 전달 장소를 저장한다. 요청·응답 권한은 요청자와 신고 작성자만 허용해야 한다. 신고 입력 필드는 `type`, `itemType`, `itemName`, `color`, `location`, `date`, `photoUri`, `description`이다. 저장된 신고에는 `status`가 포함된다.
+- 신고 목록·등록·반환 완료는 `public.reports` 테이블을 사용한다. 신고 사진은 비공개 `report-photos` Storage 버킷에 저장한다.
+- 앱은 익명 로그인을 사용한다. 등록자 기준 내 신고 조회와 본인 신고의 반환 완료 처리는 RLS 정책으로 보호한다.
+- 연락 요청과 수락·거절·전달 장소는 `public.contact_requests`에 저장한다. 요청 내용 조회는 요청자와 수신자만 가능하도록 RLS 정책을 적용한다.
+- 매칭은 별도 DB 테이블이나 RPC가 아니라, 불러온 신고를 기준으로 `services/matching.ts`에서 앱이 점수와 근거를 계산한다.
+- 연결을 위해 `.env.local`의 Supabase URL·publishable key, 익명 로그인 설정, 두 SQL migration 실행이 필요하다. 설정 방법은 `docs/backend-setup.md`에 있다.
+
+화면은 `src/app/`, 데이터 함수는 `services/`, DB 정책과 테이블은 `supabase/migrations/`에 있다. 장소는 `건물 · 층 · 상세 위치` 순서로 `location` 문자열에 저장한다. 목록의 건물과 층 필터는 각각 첫 번째와 두 번째 구간만 비교하고, 장소 필터는 상세 위치 구간을 검색한다. 신고 입력 필드는 `type`, `itemType`, `itemName`, `color`, `location`, `date`, `photoUri`, `description`이며, 저장된 신고에는 `status`와 등록 시각 `createdAt`이 포함된다.
