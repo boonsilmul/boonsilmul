@@ -18,3 +18,10 @@ APK를 Expo Build에서 만들 때도 같은 두 변수를 빌드 환경에 등�
 3. **Table Editor**에서 `public.reports`, **Storage**에서 비공개 `report-photos` 버킷이 생성됐는지 확인한다.
 
 신고 조회는 로그인한 사용자에게 허용된다. 신고 수정과 반환 완료는 작성자만 할 수 있다. 사진은 로그인한 사용자만 보고, 각 사용자는 자신의 사용자 ID 폴더에만 업로드할 수 있다.
+
+## B 작업 4단계: 비공개 연락 요청 설정
+
+1. 같은 Supabase 프로젝트의 **SQL Editor → New query**에 `supabase/migrations/0002_contact_requests.sql` 전체를 붙여넣고 **Run**을 누른다. 최초 한 번만 실행한다.
+2. **Table Editor**에서 `public.contact_requests`가 생성됐는지 확인한다.
+
+연락 요청 내용과 전달 장소는 요청자와 습득 신고 작성자만 조회할 수 있다. 진행 중인 분실 신고의 작성자만 요청을 만들 수 있으며, 진행 중인 습득 신고의 작성자만 수락하거나 거절할 수 있다. 수락할 때만 전달 장소를 저장한다.

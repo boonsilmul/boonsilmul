@@ -8,8 +8,11 @@ import { useMockReports } from '../../../components/MockReportProvider';
 import { colors } from '../../../components/theme';
 
 export default function MatchesScreen() {
-  const { reports, matches, contactRequests, loading, loadError, refreshReports } = useMockReports();
-  useFocusEffect(useCallback(() => { void refreshReports(); }, [refreshReports]));
+  const { reports, matches, contactRequests, loading, loadError, refreshReports, refreshContactRequests } = useMockReports();
+  useFocusEffect(useCallback(() => {
+    void refreshReports();
+    void refreshContactRequests();
+  }, [refreshReports, refreshContactRequests]));
   const shownMatches = matches.filter((match) => reports.find((report) => report.id === match.reportId)?.type === 'lost');
 
   return (
