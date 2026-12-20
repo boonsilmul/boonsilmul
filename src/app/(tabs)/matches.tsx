@@ -44,6 +44,7 @@ export default function MatchesScreen() {
             return (
               <EntranceView key={`${match.reportId}-${match.candidateReportId}`} delay={Math.min(index * 70, 210)} motionKey={shownMatches.length}>
               <View style={styles.matchCard}>
+                {index === 0 ? <View style={styles.recommended}><Text style={styles.recommendedText}>먼저 확인해보세요</Text></View> : null}
                 <View style={styles.matchCardTop}>
                   <View style={styles.sourceLabel}><View style={styles.sourceDot} /><Text style={styles.sourceLabelText}>내 {source.type === 'lost' ? '분실' : '습득'} 신고와 비슷해요</Text></View>
                   <ScoreBadge score={match.score} />
@@ -93,7 +94,6 @@ export default function MatchesScreen() {
                     </Pressable>
                   )}
                 </View>
-                {index === 0 ? <View style={styles.recommended}><Text style={styles.recommendedText}>먼저 확인해보세요</Text></View> : null}
               </View>
               </EntranceView>
             );
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   listHeading: { alignItems: 'center', flexDirection: 'row', marginTop: 7 },
   count: { color: colors.muted, fontSize: 12, marginLeft: 'auto', marginTop: 19 },
   matchList: { gap: 12 },
-  matchCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 18, borderWidth: 1, overflow: 'hidden', padding: 15, position: 'relative' },
+  matchCard: { backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 18, borderWidth: 1, overflow: 'hidden', padding: 15 },
   matchCardTop: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
   sourceLabel: { alignItems: 'center', flexDirection: 'row', gap: 6 },
   sourceDot: { backgroundColor: colors.coral, borderRadius: 4, height: 7, width: 7 },
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   requestStatusText: { color: colors.forest, fontSize: 11, fontWeight: '700' },
   requestLoadingText: { color: colors.muted, fontSize: 10, marginLeft: 8, paddingHorizontal: 8, paddingVertical: 10 },
   chevron: { color: '#AAB3AA', fontSize: 20 },
-  recommended: { backgroundColor: colors.lime, borderBottomLeftRadius: 8, left: 0, paddingHorizontal: 9, paddingVertical: 5, position: 'absolute', top: 0 },
+  recommended: { alignSelf: 'flex-start', backgroundColor: colors.lime, borderRadius: 8, marginBottom: 8, paddingHorizontal: 9, paddingVertical: 5 },
   recommendedText: { color: colors.forestDark, fontSize: 11, fontWeight: '700' },
   emptyCard: { alignItems: 'center', backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 22, borderWidth: 1, padding: 30 },
   emptySpark: { color: colors.forest, fontSize: 28 },
